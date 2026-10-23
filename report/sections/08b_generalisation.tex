@@ -1,0 +1,57 @@
+\subsection{Generalisation to unseen tracks}
+\label{sec:generalisation}
+
+Do evolved bikes learn to drive, or do they memorise their tracks? We took
+the champions of seven generations from three GA runs trained on four tracks
+and three runs trained on a single track (seeds 1--3, the same initial
+populations), and evaluated each on 16 held-out tracks never seen in training
+(\code{genetic-bike generalize}). \Cref{fig:generalisation} and
+\cref{tab:generalisation} show the result.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{generalization.png}
+\caption{Champions evaluated on their training tracks (dashed) and on 16 held-out tracks (solid; band $=\pm1$ standard deviation over runs; thin lines are individual runs).}
+\label{fig:generalisation}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Final (generation 60) champions on their training track(s) and on 16 held-out tracks. Held-out values are means over the 16 tracks.}
+\label{tab:generalisation}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{training distance [m]} & \multicolumn{3}{c}{held-out distance [m]} & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+training tracks & seed 1 & seed 2 & seed 3 & seed 1 & seed 2 & seed 3 & held-out / training\\
+\midrule
+4 & 328.0 & 302.8 & 223.3 & 227.0 & 199.6 & 175.8 & 0.71\\
+1 & 370.2 & 299.4 & 200.6 & 203.1 & 165.8 & 161.0 & 0.63\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three observations:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Everybody over-fits somewhat.} Held-out distances are 20--45\,\%
+  lower than training distances, also for four training tracks. Four tracks are
+  still a small sample of $\mathcal T$, and the GA selects the designs whose
+  luck on these four tracks is highest.
+  \item \textbf{Single-track champions look better but generalise worse.} On their
+  own track they reach the highest scores (up to \SI{370}{m}). On unseen tracks
+  the final champions average \SI{177}{m}, against \SI{201}{m} for four-track
+  training, and they keep a smaller fraction of their training distance (0.63 vs
+  0.71).
+  \item \textbf{Single-track progress is erratic off-track.} The held-out score
+  of one-track champions fluctuates strongly between generations (seed 1:
+  \SI{239}{m} at generation 30, \SI{147}{m} at 40, \SI{254}{m} at 50), while
+  four-track champions improve almost monotonically. This is the signature of
+  selection acting on lucky trajectories rather than on robust designs.
+\end{itemize}
+With three runs per group the differences are indicative rather than
+statistically conclusive (the run-to-run spread is comparable to the gap).
+The trend, however, matches the analysis of \cref{sec:robustness}. Increasing
+the number of training tracks, or resampling them during evolution, is the
+obvious next step.
+
+\input{sections/08c_ablations}

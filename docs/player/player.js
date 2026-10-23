@@ -94,7 +94,8 @@
       idx.runs.forEach((r, i) => {
         const o = document.createElement("option");
         o.value = r.file;
-        o.textContent = `${r.name} — ${r.algorithm}, best ${r.best_fitness.toFixed(0)} m`;
+        const tracks = r.tracks || 1;
+        o.textContent = `${r.name} — ${r.algorithm}, best ${r.best_fitness.toFixed(0)} m (mean of ${tracks} track${tracks > 1 ? "s" : ""})`;
         if (i === 0) o.selected = true;
         ui.run.appendChild(o);
       });
@@ -117,7 +118,7 @@
     buildMetricSelect();
     applyPreset("firstlast");
     const m = state.data.meta;
-    ui.meta.textContent = `${m.name} · ${m.algorithm} · seed ${m.seed} · population ${m.population} · ${m.generations} generations`;
+    ui.meta.textContent = `${m.name} · ${m.algorithm} · seed ${m.seed} · population ${m.population} · ${m.generations} generations · ${m.tracks || 1} training track(s); replays on track 0`;
     restart();
   }
 
@@ -383,8 +384,10 @@
     let ymax = Math.max(...all);
     if (ymax - ymin < 1e-9) { ymin -= 1; ymax += 1; }
     const padY = 0.06 * (ymax - ymin);
+    const nonNegative = Math.min(...all) >= 0;
     ymin -= padY;
     ymax += padY;
+    if (nonNegative) ymin = Math.max(0, ymin);
     const L = 46;
     const R = 10;
     const T = 10;

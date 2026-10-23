@@ -1,0 +1,235 @@
+\section{Implementation}
+\label{sec:implementation}
+
+\subsection{Design principles}
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{No object per bike.} A population is a few tensors whose first
+  dimension indexes bikes (\cref{tab:tensors}). Every physical computation is
+  written once for the whole batch.
+  \item \textbf{Pure, branch-free steps.} One time step is a function from
+  tensors to tensors, with no Python control flow on tensor values, no
+  \code{.item()} and no in-place updates of differentiable tensors. This makes it
+  compilable (\code{torch.compile}), device-agnostic and differentiable.
+  \item \textbf{Separation of concerns.} Configuration, terrain, genome decoding,
+  physics, optimisation, statistics, plotting and I/O are separate modules.
+  The optimiser talks to the rest only through ask/tell.
+  \item \textbf{Everything reproducible from a run folder.} A run saves its full
+  configuration and every genome, so any analysis or animation can be produced
+  later without re-running evolution.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.6cm,
+  box/.style={draw, rounded corners=3pt, align=center, font=\small, minimum height=0.9cm, inner sep=4pt, fill=white},
+  data/.style={box, fill=okblue!8},
+  proc/.style={box, fill=okorange!10},
+  >=Stealth]
+  \node[data] (pop) {population\\$(P,28)\in[0,1]$};
+  \node[proc, right=of pop] (rep) {repeat $\times T$\\track ids};
+  \node[proc, right=of rep] (dec) {\code{decode}\\BikeParams};
+  \node[proc, right=of dec] (sim) {\code{Simulator}\\15\,000 compiled steps};
+  \node[data, below=of sim] (ter) {terrain\\heights $(T,N)$};
+  \node[proc, below=1.2cm of dec] (agg) {distances $(T,P)$\\mean over tracks};
+  \node[proc, below=1.2cm of pop] (ga) {GA: tournament,\\SBX, mutation, elites};
+  \node[data, below=of agg] (hist) {history.csv,\\populations.npz};
+  \draw[->] (pop) -- node[above, font=\scriptsize]{ask} (rep);
+  \draw[->] (rep) -- (dec);
+  \draw[->] (dec) -- (sim);
+  \draw[->] (ter) -- (sim);
+  \draw[->] (sim) |- (agg);
+  \draw[->] (agg) -- node[above, font=\scriptsize]{tell} (ga);
+  \draw[->] (ga) -- (pop);
+  \draw[->] (agg) -- (hist);
+\end{tikzpicture}
+\caption{Data flow of one generation. Blue boxes hold data, orange boxes are
+batched tensor operations on the whole population.}
+\label{fig:dataflow}
+\end{figure}
+
+\subsection{Package structure}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+module & responsibility\\
+\midrule
+\code{config.py} & dataclasses for every setting (terrain, simulation, GA, run); YAML I/O; \code{key=value} overrides\\
+\code{device.py} & \code{"auto"}/cpu/cuda/mps resolution with clear errors; dtype handling\\
+\code{terrain.py} & procedural tracks, slope limiting, multi-track $O(1)$ height/slope lookup\\
+\code{genome.py} & gene table, normalisation, batched decoding into \code{BikeParams}\\
+\code{physics.py} & \code{Simulator}: forces, integrators, termination, rollout, recording\\
+\code{ga.py} & \code{GeneticAlgorithm} and \code{RandomSearch} behind ask/tell\\
+\code{metrics.py} & per-bike traits, per-generation statistics\\
+\code{evolve.py} & \code{Evaluator} (multi-track fitness, replays), evolution loop, run I/O, held-out evaluation\\
+\code{plots.py}, \code{viz.py} & analysis figures; race and champion animations\\
+\code{export.py} & JSON export for the web player\\
+\code{cli.py} & the \code{genetic-bike} command (\code{evolve}, \code{replay}, \code{report}, \code{generalize}, \code{export-web}, \code{benchmark}, \code{info})\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Tensor layout}
+
+\begin{table}[t]
+\centering
+\caption{Batched tensors. $P$ = bikes in the batch (population $\times$ tracks), $T$ = tracks, $N$ = terrain samples.}
+\label{tab:tensors}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+tensor & shape & content\\
+\midrule
+\code{genomes} & $(P,28)$ & normalised genes\\
+\code{params.nodes} & $(P,4,2)$ & node coordinates in the bike frame\\
+\code{params.mass} & $(P,4)$ & node masses\\
+\code{params.radius}, \code{params.torque} & $(P,2)$ & wheel radii, stall torques\\
+\code{params.stiffness}, \code{.damping}, \code{.rest\_length} & $(P,6)$ & per-spring constants\\
+\code{state.pos}, \code{state.vel} & $(P,4,2)$ & positions, velocities\\
+\code{state.angle}, \code{state.omega} & $(P,2)$ & wheel angles and spins\\
+\code{tracks} & $(P,)$ & track index of every bike\\
+\code{book.best}, \code{status}, \dots & $(P,)$ & progress, termination bookkeeping\\
+\code{terrain.heights}, \code{slopes} & $(T,N)$ & stacked height fields\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The six springs are stored as two index vectors,
+\code{i = [0,0,0,1,1,2]} and \code{j = [1,2,3,2,3,3]}. All spring vectors of all
+bikes are \code{pos[:, j] - pos[:, i]} of shape $(P,6,2)$. Forces return to
+the nodes through the $6\times4$ incidence matrix with one \code{einsum}. The
+contact computations act on \code{pos[:, :2]} (the wheels) and the crash test on
+\code{pos[:, 2:]} (the body nodes).
+
+\subsection{The step function}
+
+\Cref{lst:advance} shows the structure of \code{Simulator.\_advance}. After
+integrating, every bike's termination status is updated with \code{torch.where}.
+Bikes that are still running accept the new state. Bikes that stopped keep
+their position and lose their velocity, so they are frozen in place for the rest of the
+rollout at negligible cost. Non-finite values can never propagate, because a
+bike whose proposed state is not finite is frozen with its last finite state.
+
+\begin{lstlisting}[language=Python, caption={Skeleton of one batched step (simplified).}, label=lst:advance]
+def _advance(self, state, book, params, tracks, t):
+    alive = book.status == RUNNING
+    new = self._integrate(state, params, tracks)            # forces + Euler/RK4
+    finite = isfinite(new.pos).all((1, 2)) & isfinite(new.omega).all(1)
+    body = new.pos[:, 2:]
+    crashed = (body[..., 1] - terrain.height(body[..., 0], tracks) < r_body).any(1)
+    cx = (new.pos[..., 0] * mass).sum(1) / mass.sum(1)       # centre of mass
+    best = where(alive & finite, maximum(book.best, cx), book.best)
+    ...                                                       # stall / finish tests
+    status = where(alive, new_status, book.status)
+    keep = (alive & finite)[:, None, None]
+    state = State(pos=where(keep, new.pos, state.pos),
+                  vel=where(keep, new.vel, zeros_like(state.vel)), ...)
+    return state, Tracker(best, ..., status, ...)
+\end{lstlisting}
+
+The rollout loop calls this function $n=\lceil t_{\max}/\Delta t\rceil$ times. The
+time is passed as a 0-d tensor (\code{times[step]}), so the compiled graph
+is not specialised, and recompiled, for every value of $t$. Every
+\code{check\_every}$=50$ steps the loop checks whether any bike is still running
+and exits early otherwise. This is the only host--device synchronisation. When
+recording an animation, positions are copied to the CPU every few steps and
+early exit is disabled.
+
+\subsection{Compilation}
+
+With \code{sim.compile: true} the step is wrapped in \code{torch.compile}. The
+first call traces the Python code into a graph and generates fused C++ (CPU) or
+Triton (GPU) kernels, which takes about \SI{20}{s}. Subsequent calls with the same batch
+size reuse the compiled code. On a laptop CPU this makes the step five to eight
+times faster (\cref{sec:performance}): the eager version launches every small
+tensor operation of the step separately, each with its own dispatch overhead and
+memory traffic, while the compiled version runs a handful of fused loops. If compilation is not
+available (no compiler on the system) the simulator warns and falls back to
+eager mode.
+
+\subsection{Devices and precision}
+
+\code{device: auto} selects CUDA if available, then Apple MPS, then the CPU.
+Asking explicitly for \code{cuda} on a machine without a usable GPU raises an
+error at start-up rather than deep inside the simulation. The default precision
+is float32. Float64 is available for validation (and is used by the analytic
+tests).
+
+\subsection{Differentiability}
+
+All operations in the step are differentiable almost everywhere: the
+\code{clamp} and \code{max} in the contact model are piecewise linear,
+friction uses $\tanh$, and termination enters only through \code{torch.where}
+and running maxima. Running \code{Simulator.simulate} outside
+\code{torch.no\_grad()} therefore yields $\partial D/\partial\vect g$ by
+back-propagation through time. A unit test checks that these gradients are
+finite and non-zero. The GA does not use them, but they open the door to
+gradient-based or hybrid design optimisation (\cref{sec:discussion}). In
+evolution runs, simulation happens under \code{torch.inference\_mode()} so no
+graph is stored.
+
+\subsection{Evaluation, statistics and storage}
+
+\code{Evaluator.\_\_call\_\_} repeats the genomes for the $T$ tracks, simulates
+them in one batch, reshapes the distances to $(T,P)$ and aggregates. Then
+\code{metrics.summarize} turns the population into one row of about 100 scalars
+(\cref{sec:evolution}). A run folder contains:
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+file & content\\
+\midrule
+\code{config.yaml} & complete configuration; \code{genetic-bike evolve --config} re-runs it\\
+\code{history.csv} & one row per generation (statistics of every metric, diversity, termination shares, timings)\\
+\code{champions.npy} & best genome of every generation, $(t_{\max},28)$\\
+\code{populations.npz} & every genome, its fitness, its per-track distances and status, for every generation\\
+\code{summary.json} & headline numbers, device, timings, the best champion's genes\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Visualisation}
+\label{sec:visualisation}
+
+\paragraph{Analysis figures.} \code{genetic-bike report} produces the figures of
+\cref{sec:results}. For one run: the fitness curve with its population band, a grid of
+all metrics (mean, 10--90\,\% band, champion), the fitness distribution of every
+generation as a heat map, the termination causes and a gallery of champion body
+plans. For several runs: every trial overlaid with the across-trial mean $\pm$
+standard deviation, and comparisons between groups (GA vs random search).
+
+\paragraph{Animations.} \code{genetic-bike replay} lets the champions of chosen
+generations race on the same track as non-colliding ``ghosts'', coloured from
+orange (early) to blue (late), with a camera that follows the leader and a
+mini-map of the whole track. The animation updates the coordinates of existing
+artists rather than redrawing the figure. A second animation shows the
+champion's body plan generation by generation next to the fitness curve.
+
+\paragraph{Interactive web player.} Static figures do not convey how a bike
+\emph{drives}. \code{genetic-bike export-web} writes a run as a compact JSON
+file (terrain, history of every metric, and trajectories of selected champions
+at 25 frames per second). A dependency-free HTML5 canvas application,
+published with the documentation, replays them in the browser. Readers can
+choose which generations race, scrub through time, inspect any champion's genes
+and plot any metric over the generations. Because replays rebuild the simulator
+from the saved configuration, the distances shown are exactly those measured
+during evolution.
+
+\subsection{Software engineering}
+
+\paragraph{Tests.} 28 tests (\code{pytest}, about one minute on a laptop) cover
+the analytic physics checks of \cref{sec:numerics}, the terrain and genome
+encodings, the GA operators (bounds, SBX mean preservation, tournament pressure,
+elitism, the GA beating random search on a test function, reproducibility),
+end-to-end runs including the replay-reproduces-fitness property, and the command line.
+
+\paragraph{CI/CD and containers.} The workshop's two pipelines are kept and
+extended. GitHub Actions runs linting (ruff), the tests on Python 3.10 and 3.12
+with CPU-only PyTorch, a smoke run of the command line, builds the Docker image
+(pushed to the GitHub container registry from \code{main}), compiles this report
+and deploys the documentation site with the web player to GitHub Pages. The
+GitLab pipeline mirrors these stages. There are two images: a slim CPU image and
+a CUDA image based on the official PyTorch runtime, plus a compose file with CPU,
+GPU and documentation services.

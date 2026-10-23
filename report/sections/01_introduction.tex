@@ -1,0 +1,61 @@
+\section{Introduction}
+\label{sec:intro}
+
+Evolutionary algorithms let us design things we do not know how to design.
+Karl Sims' \emph{virtual creatures}~\cite{sims1994} showed that selection
+and variation acting on body plans inside a physics simulation produce
+surprising, functional morphologies. A popular minimal version of the idea is
+BoxCar2D~\cite{boxcar}: random two-dimensional cars are dropped on a bumpy
+track, the ones that get furthest reproduce, and after a few dozen generations
+the cars look and drive very differently from their random ancestors.
+
+\paragraph{The workshop project.}
+This project started as the group project at the end of an ICTP workshop
+(activity SMR~3696, 2024). The team wrote a simulator for
+``bikes'' (two wheels and two body nodes linked by six springs), a binary
+genetic algorithm, a matplotlib animation, unit tests, a CI pipeline and a
+Docker image. The idea was sound, but evolution was never observed. The
+simulator handled one Python object per bike, and its ground-contact search
+compared every wheel with all $10^6$ samples of the ground profile at every
+sub-step. One second of simulated time for ten bikes took over ten minutes.
+The physics also contained bugs that made the motion unphysical, and the GA was
+never connected to the simulator (\cref{sec:legacy}).
+
+\paragraph{This work.}
+We keep the idea, the team's infrastructure (tests, CI/CD, Docker) and the
+original code (moved unchanged to \code{legacy/}), and redesign the core:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{A batched tensor simulator.} The state of a whole population
+  is a handful of PyTorch~\cite{paszke2019} tensors, and one time step is a fixed
+  sequence of vectorised operations, compiled into fused kernels with
+  \code{torch.compile}~\cite{ansel2024}. It runs unchanged on CPUs, NVIDIA GPUs
+  and Apple silicon (\cref{sec:implementation}).
+  \item \textbf{A more faithful physical model.} Springs are damped along their
+  axis, wheels are rigid spinning discs, the ground pushes back through a
+  penalty spring--damper, friction converts motor torque into traction, and motors follow
+  a torque--speed curve. The time step is chosen from explicit stability bounds
+  that hold for every genome (\cref{sec:physics,sec:numerics}).
+  \item \textbf{A real-coded genetic algorithm} with an ask/tell interface
+  and a random-search baseline (\cref{sec:evolution}).
+  \item \textbf{Robust fitness.} We show that the dynamics are chaotic and
+  that single-track fitness rewards luck. We therefore average fitness over
+  several procedurally generated tracks and measure generalisation on held-out
+  tracks (\cref{sec:robustness}).
+  \item \textbf{Analysis and communication tools.} Per-generation statistics of
+  every trait, comparison across trials, race animations and an interactive
+  web player (\cref{sec:visualisation}).
+\end{enumerate}
+
+Because every step is differentiable, the same engine can later be used for
+gradient-based design optimisation (\cref{sec:discussion}).
+
+\paragraph{Outline.}
+\Cref{sec:evolution} reviews the evolutionary algorithm. \Cref{sec:physics}
+derives the physical model and \cref{sec:numerics} the numerical scheme and its
+stability. \Cref{sec:robustness} discusses chaos and robust fitness.
+\Cref{sec:implementation} describes the implementation and
+\cref{sec:performance} its performance. \Cref{sec:results} presents the
+experiments, and \cref{sec:discussion} discusses limitations and future work.
+The appendix lists the genes, the configuration and the commands that
+reproduce every figure.

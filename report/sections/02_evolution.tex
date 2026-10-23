@@ -1,0 +1,206 @@
+\section{Evolutionary optimisation}
+\label{sec:evolution}
+
+\subsection{Problem statement}
+
+A bike is described by $G=28$ real parameters (\cref{tab:genes}): the
+coordinates of its four nodes, their masses, the two wheel radii, the two motor
+torques, and the stiffness and damping of its six springs. We store a genome
+\emph{normalised}, $\vect{g}\in[0,1]^G$, and map it to physical units with the
+affine map
+\begin{equation}
+  \phi_i(g_i) = \ell_i + g_i\,(u_i-\ell_i), \qquad i=1,\dots,G,
+  \label{eq:denormalise}
+\end{equation}
+where $[\ell_i,u_i]$ is the admissible range of gene~$i$. Let
+$D(\phi(\vect g),\tau)$ be the distance the bike travels on track $\tau$
+(defined precisely in \cref{sec:termination}). Given $T$ training tracks
+$\tau_1,\dots,\tau_T$ we maximise
+\begin{equation}
+  F(\vect g) = \frac{1}{T}\sum_{k=1}^{T} D\big(\phi(\vect g),\tau_k\big),
+  \qquad \vect g^\star = \operatorname*{arg\,max}_{\vect g\in[0,1]^G} F(\vect g).
+  \label{eq:fitness}
+\end{equation}
+$F$ is only available through simulation. It is not differentiable in any
+useful sense, since a small change can decide whether a bike flips on a bump.
+It is also highly multi-modal, and (\cref{sec:robustness}) sensitive to
+numerical details. These are the conditions under which population-based,
+derivative-free methods are the natural choice.
+
+Working in the normalised box makes the variation operators unit-free (a
+perturbation of $0.08$ means ``8\,\% of the range'' for every gene) and reduces
+bound handling to clipping.
+
+\subsection{The genetic algorithm}
+
+A genetic algorithm~\cite{holland1975,goldberg1989,eiben2015} evolves a
+population $\mathcal P_t=\{\vect g^{(1)},\dots,\vect g^{(P)}\}$.
+\Cref{alg:ga} summarises one run. Evaluation is by far the most expensive part,
+and the batched simulator performs it for the whole population in a single call.
+
+\begin{algorithm}[t]
+\caption{Real-coded generational GA with elitism (\code{ga.py}).}
+\label{alg:ga}
+\begin{algorithmic}[1]
+\Require population size $P$, elites $e$, tournament size $k$, crossover probability $p_c$, SBX index $\eta$, mutation probability $p_m$ and scale $\sigma$
+\State $\mathcal P \gets$ $P$ genomes drawn uniformly from $[0,1]^G$
+\For{$t = 1,\dots,t_{\max}$}
+  \State $f \gets F(\mathcal P)$ \Comment{batched physics on $P\times T$ bikes}
+  \State $\mathcal E \gets$ the $e$ fittest genomes of $\mathcal P$
+  \State $\mathcal C \gets \emptyset$
+  \While{$|\mathcal C| < P-e$}
+    \State $\vect p_1,\vect p_2 \gets$ \Call{Tournament}{$\mathcal P,f,k$}, \Call{Tournament}{$\mathcal P,f,k$}
+    \State $\vect c_1,\vect c_2 \gets$ \Call{SBX}{$\vect p_1,\vect p_2,\eta$} \Comment{with prob.\ $p_c$, else copies}
+    \State $\mathcal C \gets \mathcal C \cup \{\Call{Mutate}{\vect c_1},\Call{Mutate}{\vect c_2}\}$
+  \EndWhile
+  \State $\mathcal P \gets \mathcal E \cup \mathcal C$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Why real-coded?}
+The workshop GA used binary strings, as in Holland's original formulation. For
+continuous parameters, binary encodings have two well-known problems. The
+precision is fixed by the number of bits. And neighbouring values can differ in
+many bits (``Hamming cliffs''), while flipping the most significant bit jumps
+across half the range. A real-coded GA with operators designed for continuous
+spaces avoids both problems.
+
+\subsection{Tournament selection}
+
+A tournament draws $k$ individuals uniformly with replacement and returns the
+fittest. Only the ranking of fitness values matters, so selection is invariant
+to monotone transformations of $F$ and robust to outliers. It also needs no
+global normalisation, which makes it trivial to vectorise. We draw a
+$(n\times k)$ matrix of random indices and take the arg-max of their fitness
+along each row.
+
+\begin{proposition}[winner distribution]
+Rank the population from worst ($r=1$) to best ($r=P$), without ties. The
+probability that a tournament of size $k$ is won by rank $r$ is
+\begin{equation}
+  \Pr[R=r] = \Big(\frac{r}{P}\Big)^{k} - \Big(\frac{r-1}{P}\Big)^{k},
+  \label{eq:tournament}
+\end{equation}
+and for large $P$ the normalised winner rank $R/P$ follows the
+$\mathrm{Beta}(k,1)$ distribution, with mean $k/(k+1)$.
+\end{proposition}
+\begin{proof}
+The winner has rank $\le r$ exactly when all $k$ contestants have rank $\le r$,
+which happens with probability $(r/P)^k$. Differencing gives
+\eqref{eq:tournament}. The limit distribution has density
+$k\,x^{k-1}$ on $[0,1]$, which is $\mathrm{Beta}(k,1)$.
+\end{proof}
+
+With the default $k=3$ a parent is on average at the 75th percentile. The best
+individual wins each tournament it enters, and it enters on average $k$ of the
+$P$ tournaments, so its expected number of copies per generation is about $k$. In
+the absence of variation it would take over the population in roughly $\ln
+P/\ln k$ generations~\cite{goldberg1991}: 5 generations for $P=256$, $k=3$.
+Larger $k$ means stronger exploitation and faster loss of diversity. The
+ablation in \cref{sec:ablations} varies $k$.
+
+\subsection{Simulated binary crossover}
+
+SBX~\cite{deb1995} was designed to reproduce, for real numbers, the search
+behaviour of one-point crossover on binary strings. For parents $p_1,p_2$
+(one gene at a time) it produces
+\begin{equation}
+  c_{1} = \tfrac12\big[(1+\beta)p_1 + (1-\beta)p_2\big],\qquad
+  c_{2} = \tfrac12\big[(1-\beta)p_1 + (1+\beta)p_2\big],
+  \label{eq:sbx}
+\end{equation}
+with a random spread factor $\beta = |c_1-c_2|/|p_1-p_2|$ whose density is
+\begin{equation}
+  \pi(\beta) =
+  \begin{cases}
+    \tfrac12(\eta+1)\,\beta^{\eta}, & 0\le\beta\le1 \quad\text{(contraction)},\\[3pt]
+    \tfrac12(\eta+1)\,\beta^{-(\eta+2)}, & \beta>1 \quad\text{(expansion)}.
+  \end{cases}
+  \label{eq:sbx-density}
+\end{equation}
+Each branch has probability ½. Sampling by inversion of the cumulative
+distribution gives, for $u\sim\mathcal U(0,1)$,
+\begin{equation}
+  \beta(u) =
+  \begin{cases}
+    (2u)^{1/(\eta+1)}, & u\le \tfrac12,\\[3pt]
+    \big(2(1-u)\big)^{-1/(\eta+1)}, & u>\tfrac12.
+  \end{cases}
+  \label{eq:sbx-beta}
+\end{equation}
+\emph{Derivation.} For $u\le\frac12$ we need
+$\int_0^\beta \frac12(\eta+1)b^\eta\,db = \frac12\beta^{\eta+1} = u$. For $u>\frac12$ we need
+$\frac12 + \int_1^\beta \frac12(\eta+1)b^{-(\eta+2)}\,db = 1-\frac12\beta^{-(\eta+1)} = u$.
+Solving for $\beta$ gives~\eqref{eq:sbx-beta}.
+
+Three properties follow directly from \eqref{eq:sbx}:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{mean preservation}: $\frac12(c_1+c_2) = \frac12(p_1+p_2)$, so
+  crossover does not bias the population mean (checked by a unit test);
+  \item \textbf{self-adaptive step size}: $|c_1-c_2| = \beta|p_1-p_2|$. When
+  the population is spread out children are spread out, and as it converges the
+  search automatically becomes local;
+  \item \textbf{tunable locality}: the larger $\eta$, the more mass
+  \eqref{eq:sbx-density} puts near $\beta=1$, i.e. children close to their
+  parents. We use $\eta=10$.
+\end{itemize}
+A pair crosses with probability $p_c=0.9$. Within a crossing pair each gene is
+recombined with probability ½ (otherwise $\beta=1$, i.e. the gene is copied).
+Children are clipped to $[0,1]$.
+
+\subsection{Gaussian mutation}
+
+Every gene of every child is perturbed with probability $p_m$:
+\begin{equation}
+  g_i \leftarrow \operatorname{clip}\big(g_i+\sigma\,\xi_i,\ 0,\ 1\big),\qquad \xi_i\sim\mathcal N(0,1).
+\end{equation}
+With $p_m=0.08$ and $G=28$ a child receives on average $2.24$ mutations,
+each with a typical size of $\sigma = 8\,\%$ of the gene's range. Mutation is the
+only operator that can leave the convex hull of the current population. It
+reintroduces the diversity that selection and crossover remove.
+
+\subsection{Elitism}
+
+The $e=4$ fittest genomes are copied unchanged into the next generation.
+Because the evaluation is deterministic (\cref{sec:repro}), elitism makes the
+champion's fitness monotonically non-decreasing. Without it, a lucky champion
+can be lost to the variation operators (see the ablation in
+\cref{sec:ablations}).
+
+\subsection{Random search as a baseline}
+
+To show that the GA is doing more than sampling many random bikes, every
+experiment is compared with \emph{random search}: each generation is a fresh
+uniform sample of $P$ genomes, with an identical evaluation budget. Random
+search keeps no memory and makes no use of fitness. Its best-so-far curve grows
+only through extreme-value statistics, i.e.\ like the maximum of an
+increasing number of independent samples.
+
+\subsection{The ask/tell interface}
+
+The optimisers expose two methods: \code{ask()} returns the genomes to
+evaluate and \code{tell(fitness)} consumes their fitness and prepares the next
+population. The GA never sees bikes or physics, and the simulator never sees
+selection or mutation. This decoupling makes it easy to add other optimisers
+(e.g.\ CMA-ES~\cite{hansen2001} or novelty search~\cite{lehman2011}), or to
+replace evolution by gradient ascent through the differentiable simulator
+(\cref{sec:discussion}).
+
+\subsection{What is recorded}
+
+Each generation is summarised by the distribution of a set of metrics over the
+whole population: behaviour (distance, mean speed, survival time) and
+morphology (total mass, body mass fraction, the larger and smaller wheel radius,
+total torque, torque per mass, wheelbase, height of the centre of mass above the
+axles, frame size, mean stiffness and damping). For each we store the mean,
+standard deviation, the 10/50/90\,\% quantiles and the champion's value. Two
+further quantities describe the search itself:
+\begin{itemize}[leftmargin=*]
+  \item the \textbf{genetic diversity}
+  $\bar\sigma_t = \frac1G\sum_i \operatorname{std}_{\mathcal P_t}(g_i)$. A uniform
+  population has $\bar\sigma = 1/\sqrt{12}\approx0.289$, and $\bar\sigma\to0$
+  means convergence;
+  \item the \textbf{termination causes}: the share of evaluations that ended by
+  crash, stall, timeout or finish.
+\end{itemize}

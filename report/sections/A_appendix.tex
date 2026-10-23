@@ -1,0 +1,69 @@
+\section{Gene table}
+\label{app:genes}
+
+\begin{table}[h]
+\centering
+\caption{The 28 genes. Each is stored in $[0,1]$ and mapped linearly to its range by \eqref{eq:denormalise}.}
+\label{tab:genes}
+\begin{tabular}{@{}llll@{}}
+\toprule
+genes & count & range & unit\\
+\midrule
+node $x$ coordinates (\code{wheel\_1\_x}, \dots, \code{body\_2\_x}) & 4 & $[-1.5,\ 1.5]$ & m\\
+node $y$ coordinates & 4 & $[-1.0,\ 1.5]$ & m\\
+node masses & 4 & $[0.5,\ 5]$ & kg\\
+wheel radii & 2 & $[0.2,\ 1.0]$ & m\\
+motor stall torques & 2 & $[0,\ 40]$ & N\,m\\
+spring stiffness $k_e$ (6 springs) & 6 & $[200,\ 5000]$ & N/m\\
+spring damping $c_e$ (6 springs) & 6 & $[0.5,\ 30]$ & N\,s/m\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Spring rest lengths are not genes. They equal the node distances of the
+genome's geometry.
+
+\section{Default configuration}
+\label{app:config}
+
+\begin{lstlisting}[language=yaml]
+seed: 42            device: auto        dtype: float32
+terrain:  length: 400   dx: 0.05   flat_start: 8   ramp: 0.12   max_amplitude: 14
+          max_slope: 1.2   octaves: 5   base_wavelength: 16   seed: 0   tracks: 4
+sim:      dt: 0.004   duration: 60   gravity: 9.81   integrator: semi_implicit_euler
+          compile: true   contact_stiffness: 2.0e4   contact_damping: 120
+          friction: 1.0   slip_velocity: 0.05   rolling_resistance: 0.02
+          max_wheel_speed: 12   air_drag: 0.01   start_x: 3   drop_height: 0.3
+          body_radius: 0.1   stall_time: 4   stall_progress: 0.25   check_every: 50
+ga:       population: 256   generations: 100 (60 for trials)   elites: 4
+          tournament_size: 3   crossover_prob: 0.9   sbx_eta: 10
+          mutation_prob: 0.08   mutation_sigma: 0.08   algorithm: ga   aggregate: mean
+\end{lstlisting}
+
+\section{Reproducing the results}
+\label{app:repro}
+
+\begin{lstlisting}[language=bash]
+git clone https://github.com/alireza-astane/Genetic_Bike.git && cd Genetic_Bike
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # or a CUDA build
+pip install -e ".[dev,docs]"
+pytest                                                   # 28 tests
+
+genetic-bike evolve --config configs/default.yaml        # showcase run (Sec. 8.2)
+scripts/run_experiments.sh                               # trials, ablations, generalisation
+python scripts/benchmark_legacy.py                       # Sec. 7
+
+genetic-bike report runs/showcase --animations           # figures of one run
+genetic-bike replay runs/showcase --generations 1 -1     # first vs last champion
+genetic-bike export-web runs/showcase --out docs/player/data
+mkdocs serve                                             # documentation + web player
+\end{lstlisting}
+
+Equivalent Docker commands:
+\begin{lstlisting}[language=bash]
+docker build -t genetic-bike .
+docker run --rm -v "$PWD/runs:/app/runs" genetic-bike evolve --config configs/default.yaml
+docker build -f Dockerfile.cuda -t genetic-bike:cuda .
+docker run --rm --gpus all -v "$PWD/runs:/app/runs" genetic-bike:cuda \
+    evolve --config configs/default.yaml --device cuda
+\end{lstlisting}

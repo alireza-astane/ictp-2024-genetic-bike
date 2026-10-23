@@ -1,0 +1,84 @@
+\section{Discussion and outlook}
+\label{sec:discussion}
+
+\subsection{What made the difference}
+
+The workshop version and this one implement the same idea. The difference
+lies almost entirely in the computational design:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Batching over the population} turns the per-bike Python overhead
+  into vectorised arithmetic and makes the cost per bike fall with batch size
+  until the hardware is saturated.
+  \item \textbf{An $O(1)$ terrain lookup} instead of a search over $10^6$
+  samples removes the dominant cost of the original code.
+  \item \textbf{Compilation} fuses the step into a few kernels.
+  \item \textbf{Correct, stable physics.} With the integrator bug fixed,
+  explicit stability bounds and mass-independent contact parameters, every genome
+  in the box can be simulated with one time step and no numerical failures.
+\end{itemize}
+Together these changes turn an experiment that could not be run into one that
+takes minutes on a laptop.
+
+\subsection{Limitations}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Physical fidelity.} The penalty contact allows small
+  penetrations. Contact is wheel--ground only (springs and body nodes pass
+  through the ground until a crash is detected, and bikes do not collide with
+  each other). The motor's reaction torque on the frame is neglected, and
+  the ground is approximated by its tangent line under each wheel.
+  \item \textbf{Fixed topology.} Every bike has exactly four nodes and six
+  springs. The design space is a box in $\R^{28}$, which is rich enough to
+  show evolution but far from the open-ended morphologies of
+  Sims~\cite{sims1994}.
+  \item \textbf{Fixed training tracks.} The four training tracks stay the same
+  during a run. Fresh tracks every generation would reduce over-fitting further,
+  but would make fitness non-stationary and elitism no longer monotone.
+  \item \textbf{Single objective.} Distance is the only goal. Speed, energy
+  use or material cost could be optimised jointly with a multi-objective GA.
+  \item \textbf{GPU results.} The engine supports CUDA and is tested for CPU/GPU
+  agreement where a GPU is available. The benchmarks in this report were
+  measured on a CPU only.
+\end{itemize}
+
+\subsection{Future work}
+
+\paragraph{Gradient-based and hybrid design.} The simulator is differentiable
+end to end (\cref{sec:implementation}), so $\nabla_{\vect g}D$ is available by
+back-propagation through time, as in differentiable physics engines for
+robotics~\cite{degrave2019,freeman2021}. Chaotic dynamics make long-horizon
+gradients explode or become uninformative. Promising remedies are short
+horizons, smoothed contacts (e.g.\ a softplus instead of the hard $\max$ in
+\eqref{eq:normal}), averaging gradients over tracks, or using gradients only
+for local refinement of GA champions (a memetic algorithm). The ask/tell
+interface already allows such optimisers to be plugged in.
+
+\paragraph{Other optimisers.} CMA-ES~\cite{hansen2001} adapts a full covariance
+of the search distribution and is a strong baseline for 28-dimensional
+continuous problems. Novelty search~\cite{lehman2011} and quality--diversity
+methods could find several distinct good designs instead of one.
+
+\paragraph{Open-endedness.} Co-evolving the terrain with the bikes, as in
+POET~\cite{wang2019}, would provide an automatic curriculum. Variable topology
+(adding and removing nodes and springs) would open the design space.
+
+\paragraph{Scaling.} Large GPUs could evaluate tens of thousands of bikes per
+batch, allowing larger populations, more tracks per genome, or many
+independent runs in parallel inside one batch.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+We revived a workshop project whose idea was sound but whose implementation
+could not show evolution. By rewriting the physics as a batched, compiled,
+differentiable tensor program, deriving the model and its stability limits, and
+replacing single-track fitness, which rewards luck in a chaotic system, with
+multi-track fitness, we obtained an engine that is orders of magnitude faster
+and an experiment in which evolution is clearly visible. Bikes improve
+several-fold within a few dozen generations, outperform random search by a
+wide margin, and converge to an interpretable design: large wheels, strong
+motors, a light frame and a centre of mass hanging low between the wheels.
+The code, tests, CI/CD, containers, documentation and an interactive web player
+are part of the project, so every figure in this report can be reproduced with a
+single script.

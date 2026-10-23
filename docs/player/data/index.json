@@ -1,0 +1,39 @@
+{
+ "runs": [
+  {
+   "file": "showcase.json",
+   "name": "showcase",
+   "algorithm": "ga",
+   "best_fitness": 343.17,
+   "tracks": 4
+  },
+  {
+   "file": "ga_seed1.json",
+   "name": "ga_seed1",
+   "algorithm": "ga",
+   "best_fitness": 328.03,
+   "tracks": 4
+  },
+  {
+   "file": "ga_seed3.json",
+   "name": "ga_seed3",
+   "algorithm": "ga",
+   "best_fitness": 223.31,
+   "tracks": 4
+  },
+  {
+   "file": "random_seed1.json",
+   "name": "random_seed1",
+   "algorithm": "random",
+   "best_fitness": 200.63,
+   "tracks": 4
+  },
+  {
+   "file": "onetrack_seed1.json",
+   "name": "onetrack_seed1",
+   "algorithm": "ga",
+   "best_fitness": 370.16,
+   "tracks": 1
+  }
+ ]
+}

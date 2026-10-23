@@ -1,0 +1,293 @@
+\section{Physical model}
+\label{sec:physics}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=1.55, >=Stealth]
+  % ground
+  \fill[ground!15] (-3.2,-1.35) .. controls (-1,-1.25) and (1,-0.95) .. (3.6,-0.55) -- (3.6,-2.0) -- (-3.2,-2.0) -- cycle;
+  \draw[ground, very thick] (-3.2,-1.35) .. controls (-1,-1.25) and (1,-0.95) .. (3.6,-0.55);
+  % nodes
+  \coordinate (W1) at (-1.6,-0.55);
+  \coordinate (W2) at (1.7,-0.1);
+  \coordinate (B1) at (-0.6,1.0);
+  \coordinate (B2) at (0.9,1.15);
+  % springs
+  \foreach \a/\b in {W1/W2,W1/B1,W1/B2,W2/B1,W2/B2,B1/B2}
+    \draw[okblue, thick, decorate, decoration={zigzag, segment length=5pt, amplitude=1.4pt}] (\a) -- (\b);
+  % wheels
+  \draw[okblue, very thick] (W1) circle (0.75);
+  \draw[okblue, very thick] (W2) circle (0.62);
+  \draw[okblue] ($(W1)+(-0.53,0.53)$) -- ($(W1)+(0.53,-0.53)$);
+  \draw[okblue] ($(W2)+(-0.44,-0.44)$) -- ($(W2)+(0.44,0.44)$);
+  \fill[okblue] (W1) circle (1.5pt) (W2) circle (1.5pt);
+  \fill[okblue] (B1) circle (3pt) (B2) circle (3pt);
+  % labels
+  \node[below left=0pt and 2pt] at (W1) {\small $m_0$};
+  \node[right=2pt] at (W2) {\small $m_1$};
+  \node[above left] at (B1) {\small body node $m_2$};
+  \node[above right] at (B2) {\small $m_3$};
+  \draw[<->, okorange] (W1) -- node[above, sloped, font=\scriptsize] {$r_0$} ++(-0.75,0);
+  % motor
+  \draw[->, okorange, thick] ($(W2)+(0.29,0.8)$) arc (70:5:0.85) node[above right, font=\small] {motor $\tau_1,\ \omega_1$};
+  % contact frame at wheel 2
+  \coordinate (C) at ($(W2)+(0.10,-0.61)$);
+  \draw[->, okgreen, thick] (C) -- ++(-0.22,0.95) node[above left=-1pt, font=\small] {$\hat{\bm n}$};
+  \draw[->, okgreen, thick] (C) -- ++(0.95,0.22) node[below, font=\small] {$\hat{\bm t}$};
+  \fill[okgreen] (C) circle (1.3pt);
+  % spring label
+  \node[okblue, font=\small] (sl) at (-0.6,1.75) {spring $e$: $k_e,\ c_e,\ L_e$};
+  \draw[okblue!70, -{Stealth[length=4pt]}] (sl.south east) -- (0.15,1.12);
+  % gravity
+  \draw[->, thick] (2.9,1.3) -- ++(0,-0.6) node[right, midway, font=\small] {$g$};
+  % ground label
+  \node[ground, font=\small] at (2.9,-1.55) {$y=h(x)$};
+\end{tikzpicture}
+\caption{The bike model: two wheels (rigid discs with radius $r_w$, spin $\omega_w$ and motor torque $\tau_w$) and two body nodes, linked pairwise by six damped springs. At a contact, forces are expressed in the local frame $(\hat{\bm t},\hat{\bm n})$ of the ground.}
+\label{fig:bike}
+\end{figure}
+
+\subsection{Degrees of freedom and equations of motion}
+
+A bike (\cref{fig:bike}) has four nodes with positions $\x_n\in\R^2$ and masses
+$m_n$ ($n=0,1$ are the wheels and $n=2,3$ the body nodes). The wheels also carry
+an angle $\theta_w$ and an angular velocity $\omega_w=\dot\theta_w$. Newton's and
+Euler's laws give
+\begin{align}
+  m_n\ddot{\x}_n &= \vect F^{\mathrm{grav}}_n + \vect F^{\mathrm{drag}}_n + \vect F^{\mathrm{spring}}_n + \vect F^{\mathrm{contact}}_n, && n=0,\dots,3, \label{eq:newton}\\
+  I_w\,\dot\omega_w &= \tau^{\mathrm{motor}}_w + \tau^{\mathrm{fric}}_w + \tau^{\mathrm{roll}}_w, && w=0,1, \label{eq:euler}
+\end{align}
+with the moment of inertia of a uniform disc, $I_w=\frac12 m_w r_w^2$. Only
+wheels touch the ground ($\vect F^{\mathrm{contact}}_n=0$ for $n=2,3$). In the
+code the state of $P$ bikes is \code{pos}, \code{vel} of shape $(P,4,2)$ and
+\code{angle}, \code{omega} of shape $(P,2)$.
+
+\subsection{Gravity and drag}
+\begin{equation}
+  \vect F^{\mathrm{grav}}_n = -m_n g\,\hat{\vect y},\qquad
+  \vect F^{\mathrm{drag}}_n = -c_{\mathrm{air}}\,m_n\,\dot\x_n,
+\end{equation}
+with $g=\SI{9.81}{m/s^2}$ and a weak linear drag $c_{\mathrm{air}}=\SI{0.01}{s^{-1}}$.
+
+\subsection{Damped springs}
+\label{sec:springs}
+
+Spring $e$ joins nodes $i$ and $j$ with stiffness $k_e$, damping $c_e$ and rest
+length $L_e$. Its rest length is the distance between the two nodes in the
+genome's geometry, so a bike starts unstressed. Define
+\begin{equation}
+  \vect d_e = \x_j-\x_i,\qquad \ell_e=\|\vect d_e\|,\qquad \uhat_e=\vect d_e/\ell_e .
+\end{equation}
+The scalar tension is
+\begin{equation}
+  f_e = \underbrace{k_e(\ell_e-L_e)}_{\text{Hooke}} + \underbrace{c_e\,\dot\ell_e}_{\text{damper}},
+  \qquad
+  \dot\ell_e = (\dot\x_j-\dot\x_i)\cdot\uhat_e ,
+  \label{eq:tension}
+\end{equation}
+where we used $\frac{d}{dt}\|\vect d\| = \vect d\cdot\dot{\vect d}/\|\vect d\|$. A
+positive tension pulls the two nodes towards each other:
+\begin{equation}
+  \vect F^{\mathrm{spring}}_i \mathrel{+}= f_e\,\uhat_e,\qquad
+  \vect F^{\mathrm{spring}}_j \mathrel{-}= f_e\,\uhat_e .
+\end{equation}
+Equivalently, the spring stores the potential energy $\frac12k_e(\ell_e-L_e)^2$, whose
+negative gradient with respect to $\x_i$ is $k_e(\ell_e-L_e)\uhat_e$, and the
+damper dissipates power $c_e\dot\ell_e^2\ge0$.
+
+\begin{remark}[why damping along the axis]
+The workshop code computed damping as $B\,\vect V$ with a Laplacian-like matrix $B$
+acting on the absolute velocities. This also damps relative velocities
+\emph{perpendicular} to the springs, i.e.\ rigid rotations of the bike. A
+spinning or tumbling bike would then lose angular momentum without any external
+torque. Projecting onto $\uhat_e$ as in \eqref{eq:tension} dissipates
+only deformation energy, and rigid motions are left untouched.
+\end{remark}
+
+\paragraph{Vectorised form.}
+With the six edges stored as index vectors $(\vect i,\vect j)$ and the
+incidence matrix $A\in\{-1,0,1\}^{6\times4}$ ($A_{e i_e}=1$, $A_{e j_e}=-1$),
+the spring forces on all nodes of all bikes are
+\begin{equation}
+  \vect F^{\mathrm{spring}} = A^{\!\top}\big(\vect f\odot\hat{\vect U}\big),
+  \qquad\text{i.e. \code{einsum("en,pec->pnc", A, f[...,None]*u)}} .
+\end{equation}
+
+\subsection{Terrain}
+\label{sec:terrain}
+
+Track $k$ is the graph of $y=h_k(x)$, sampled every $\Delta x=\SI{5}{cm}$ over
+\SI{400}{m} and interpolated linearly. The slope $h_k'$ is precomputed by
+central differences and interpolated in the same way. A lookup costs one index
+computation, two gathers and one linear interpolation, independent of the
+track length. All $T$ tracks are stacked into a $(T,N)$ tensor and addressed
+through the flat index \code{track*N + i}, so bikes on different tracks share
+one batch.
+
+\paragraph{Procedural generation.}
+Profiles are multi-octave value noise. Random values $v_o(m)\sim\mathcal U(-1,1)$
+are placed at integer lattice points $m$ and blended with the smoothstep
+$S(t)=t^2(3-2t)$:
+\begin{equation}
+  v_o(u) = v_o(\lfloor u\rfloor) + S(u-\lfloor u\rfloor)\,\big[v_o(\lfloor u\rfloor+1)-v_o(\lfloor u\rfloor)\big],
+\end{equation}
+\begin{equation}
+  n(x) = \frac{\sum_{o=0}^{4}0.45^{o}\,v_o(x/\lambda_o)}{\sum_{o=0}^{4}0.45^{o}},\qquad \lambda_o = \SI{16}{m}\cdot2^{-o}.
+\end{equation}
+An envelope makes the track progressively harder. The amplitude is zero on an
+\SI{8}{m} run-up, fades in over \SI{4}{m}, then grows linearly at
+\SI{0.12}{m} per metre up to \SI{14}{m}:
+\begin{equation}
+  h(x) = A(x)\,n(x),\qquad A(x) = S\!\big(\min(1,\tfrac{x-8}{4})\big)\,\min\!\big(0.12\,(x-8),\,14\big)\quad (x>8).
+\end{equation}
+Finally, steep segments are flattened by re-integrating clipped differences,
+$h_{i+1}=h_i+\operatorname{clip}(h_{i+1}-h_i,\,-s_{\max}\Delta x,\,s_{\max}\Delta x)$
+with $s_{\max}=1.2$. Without this step, the noise produces walls steeper than
+any bike can climb, and evolution stalls permanently in front of them. With
+$s_{\max}=1.2>\mu=1$ the steepest hills cannot be climbed from rest
+(\cref{sec:friction}) but can be climbed with momentum: hard, but possible.
+The generator runs in float64 on the CPU from a seeded generator, so a seed
+defines exactly the same track on every device.
+
+\subsection{Wheel--ground contact}
+\label{sec:contact}
+
+\paragraph{Local geometry.}
+Around the wheel abscissa $x_w$ the ground is replaced by its tangent line.
+With $s=h'(x_w)$,
+\begin{equation}
+  \nhat = \frac{(-s,\,1)}{\sqrt{1+s^2}},\qquad
+  \that = \frac{(1,\,s)}{\sqrt{1+s^2}},\qquad
+  \delta_{\mathrm{gap}} = \frac{y_w-h(x_w)}{\sqrt{1+s^2}},
+\end{equation}
+where $\delta_{\mathrm{gap}}$ is the distance from the wheel centre to the
+tangent line. The penetration is $\delta=\max(0,\,r_w-\delta_{\mathrm{gap}})$.
+The error of the tangent approximation is second order in the wheel radius times
+the ground curvature. It is small on our terrain, whose shortest wavelength is
+\SI{1}{m}.
+
+\paragraph{Normal force (penalty method).}
+Instead of enforcing non-penetration as a hard constraint, the ground acts as a
+stiff spring--damper while in contact~\cite{baraff1997}. We write it
+\emph{per unit wheel mass}:
+\begin{equation}
+  a_n = \frac{F_n}{m_w} =
+  \begin{cases}
+    \max\!\big(0,\ k_c\,\delta - c_c\,\dot\x_w\cdot\nhat\big), & \delta>0,\\
+    0, & \text{otherwise},
+  \end{cases}
+  \qquad k_c=\SI{2e4}{s^{-2}},\ c_c=\SI{120}{s^{-1}}.
+  \label{eq:normal}
+\end{equation}
+The outer $\max$ ensures that the ground pushes but never pulls (no ``sticky''
+damping when a wheel leaves the ground). Scaling with mass gives every wheel the
+same contact frequency $\sqrt{k_c}\approx\SI{141}{rad/s}$ and damping ratio
+$\zeta=c_c/(2\sqrt{k_c})\approx0.42$, whatever its mass gene. This is what
+allows one time step to be stable for all bikes (\cref{sec:stability}). A wheel
+carrying a static load $W$ sinks by $W/(m_wk_c)$, typically a few millimetres.
+
+\paragraph{Slip velocity.}
+The contact point is $\vect r_c=-r_w\nhat$ relative to the wheel centre. Its
+velocity is $\dot\x_w+\omega_w\times\vect r_c$ with the planar cross product
+$\omega\times\vect r=\omega(-r_y,\,r_x)$, and its tangential component is
+\begin{equation}
+  v_s = \dot\x_w\cdot\that + \omega_w r_w\,(\nhat_y\that_x-\nhat_x\that_y) = \dot\x_w\cdot\that + \omega_w r_w,
+  \label{eq:slip}
+\end{equation}
+since $\nhat_y\that_x-\nhat_x\that_y=(1+s^2)/(1+s^2)=1$. Rolling without slipping
+means $v_s=0$. Moving towards $+x$ requires clockwise rotation, $\omega_w<0$.
+
+\paragraph{Friction.}
+\label{sec:friction}
+Coulomb friction opposes slip with magnitude $\mu F_n$. The sign function is
+discontinuous, and an explicit integrator would chatter around $v_s=0$. We use the
+regularisation
+\begin{equation}
+  a_t = -\mu\,a_n\tanh\!\big(v_s/v_\varepsilon\big),
+  \label{eq:friction}
+\end{equation}
+which equals Coulomb friction for $|v_s|\gg v_\varepsilon$ and a viscous law with
+coefficient $\mu a_n/v_\varepsilon$ near zero slip. The contact force on the
+wheel and the friction torque about its centre are
+\begin{equation}
+  \vect F^{\mathrm{contact}}_w = m_w\big(a_n\nhat + a_t\that\big),\qquad
+  \tau^{\mathrm{fric}}_w = \vect r_c\times(m_wa_t\that) = m_w\,a_t\,r_w .
+  \label{eq:contact-force}
+\end{equation}
+The same tangential force that brakes the spin propels the bike, which is how
+motor torque turns into motion.
+
+\begin{proposition}[maximal climbable slope]
+A bike whose motors can supply any torque can hold position or accelerate up a
+constant slope $s$ from rest only if $s\le\mu$.
+\end{proposition}
+\begin{proof}
+On a slope of angle $\alpha$ ($\tan\alpha=s$) the total normal force is at most
+$Mg\cos\alpha$, so the total tangential force from friction is at most $\mu
+Mg\cos\alpha$. Holding the bike requires $Mg\sin\alpha$, hence $\tan\alpha\le\mu$.
+\end{proof}
+A unit test confirms this: with $\mu=0.3$ a bike with \SI{40}{N\,m} motors
+makes no progress up a $0.6$ slope.
+
+\paragraph{Adaptive regularisation.}
+The viscous regime of \eqref{eq:friction} is stiff. Consider a friction force
+$F$ acting on a disc. It changes the centre velocity at rate $F/m_w$ and the
+spin at rate $F r_w/I_w = 2F/(m_wr_w)$, so by \eqref{eq:slip} the slip changes
+at rate
+\begin{equation}
+  \dot v_s = \frac{F}{m_w} + r_w\frac{2F}{m_w r_w} = \frac{3F}{m_w}.
+\end{equation}
+For the linearised friction $F=-m_w\mu a_n v_s/v_\varepsilon$ this gives
+$\dot v_s=-\lambda v_s$ with $\lambda=3\mu a_n/v_\varepsilon$. An explicit
+step does not overshoot zero slip if $\lambda\Delta t\le1$. We therefore use
+\begin{equation}
+  v_\varepsilon = \max\!\big(v_\varepsilon^{0},\ 3\mu\,a_n\,\Delta t\big),\qquad v_\varepsilon^0=\SI{5}{cm/s},
+  \label{eq:adaptive}
+\end{equation}
+which leaves friction untouched in normal conditions and widens the
+regularisation only for heavily loaded contacts. The coupling of the wheel to
+the frame only increases the effective inertia, so the bound is conservative.
+
+\subsection{Motors and rolling resistance}
+
+Each wheel has a motor whose stall torque $\tau_{\max,w}\in[0,40]\,\si{N\,m}$ is a
+gene. Like a DC motor, its torque decreases linearly with forward angular speed
+and vanishes at the no-load speed $\omega_{\max}=\SI{12}{rad/s}$:
+\begin{equation}
+  \tau^{\mathrm{motor}}_w = -\tau_{\max,w}\,\operatorname{clip}\!\Big(1-\frac{-\omega_w}{\omega_{\max}},\,0,\,1\Big).
+  \label{eq:motor}
+\end{equation}
+The torque is negative because forward driving is clockwise. The bike's top
+speed on flat ground is therefore about $\omega_{\max}r_w$, so wheel size trades
+speed against torque at the contact point ($F=\tau/r$). A weak rolling
+resistance $\tau^{\mathrm{roll}}_w=-c_{\mathrm{roll}}I_w\omega_w$
+($c_{\mathrm{roll}}=\SI{0.02}{s^{-1}}$) stops free-spinning wheels.
+
+\begin{remark}[simplification]
+The reaction torque of the motor on the frame is neglected. The wheel nodes are
+point masses of the frame, so there is no rigid body on which the reaction
+could act. A full model would apply it as a force couple on the neighbouring
+body nodes. It would make wheelies possible and is listed as future work.
+\end{remark}
+
+\subsection{Start, termination and distance}
+\label{sec:termination}
+
+Each bike is centred at $x=\SI{3}{m}$ and lifted so that its lowest wheel is
+\SI{0.3}{m} above the ground, then released at rest. While it runs, the
+simulator tracks the mass-weighted centre of mass
+$X(t)=\sum_n m_nx_n/\sum_nm_n$. A bike stops (is \emph{frozen}: it keeps its
+position and loses its velocity) when
+\begin{itemize}[leftmargin=*]
+  \item \textbf{crashed}: a body node comes within \SI{0.1}{m} of the ground;
+  \item \textbf{stalled}: its best $X$ has not improved by \SI{0.25}{m} in the last \SI{4}{s};
+  \item \textbf{finished}: $X$ passes \SI{5}{m} before the end of the track;
+  \item \textbf{numerical}: a non-finite value appears (never observed; tested on the corners of the genome box);
+  \item \textbf{timeout}: still running after \SI{60}{s}.
+\end{itemize}
+The distance is the best progress before stopping,
+\begin{equation}
+  D = \max_{0\le t\le t_{\mathrm{stop}}} X(t) - X(0).
+\end{equation}
+Taking the maximum rather than the final value means that a bike which rolls
+back before crashing keeps credit for its best position.

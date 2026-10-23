@@ -1,0 +1,208 @@
+\section{Experiments and results}
+\label{sec:results}
+
+\subsection{Setup}
+
+All experiments use the default physical model (\cref{app:config}), populations
+of $P=256$ genomes, each evaluated on $T=4$ training tracks of \SI{400}{m}
+(seeds 0--3, track 0 shown in \cref{fig:terrain}), and \SI{60}{s} per
+evaluation. That is $1024$ simulated bikes and up to 15\,000 steps per
+generation. Runs were executed on a laptop CPU, several in parallel. A GA
+generation took about \SI{7}{s} and a random-search generation about
+\SI{5}{s}, since random bikes crash early and the rollout exits sooner.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{terrain.png}
+\caption{The four training tracks. The run-up is flat and the roughness grows with distance. Track 0 (filled) is used for replays and animations.}
+\label{fig:terrain}
+\end{figure}
+
+\subsection{A showcase run}
+\label{sec:showcase}
+
+The run of \code{configs/default.yaml} (seed 42, 100 generations, \SI{12}{min}) is
+summarised in \cref{fig:showcase-fitness,fig:showcase-metrics,fig:showcase-status,fig:showcase-heatmap,fig:showcase-gallery}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{fitness.png}
+\caption{Distance per generation in the showcase run: champion (mean over the four training tracks), population mean and median, and the population's 10--90\,\% band.}
+\label{fig:showcase-fitness}
+\end{figure}
+
+\paragraph{Fitness.} The best random bike of generation~1 travels
+\SI{132}{m} on average over the four tracks, but the typical random bike barely
+moves: the population mean is \SI{12}{m} and 96\,\% of the bikes crash. After 10
+generations the mean is \SI{155}{m}, after 50 it is \SI{232}{m}, and it plateaus
+around \SI{250}{m}. The champion reaches \SI{343}{m} in generation 97. The
+champion curve rises in steps. Each step is a design that gets past one more
+obstacle on one of the tracks, which is the punctuated progress familiar from
+BoxCar2D-like experiments.
+
+\paragraph{Where bikes fail.} The heat map (\cref{fig:showcase-heatmap})
+shows the whole distribution of distances per generation. Its horizontal
+bands are distances at which many bikes stop, i.e.\ specific hard obstacles.
+As evolution proceeds, mass moves from one band to the next. \Cref{fig:showcase-status}
+shows \emph{why} bikes stop. Crashes dominate at first (96\,\%) and fall to
+about 12\,\% within 40 generations. Later the population is limited by
+stalling on hills that are too steep to climb (about 40\,\%) and by the time
+limit (about 45\,\%), which means many bikes survive the full minute.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.49\linewidth}
+\includegraphics[width=\linewidth]{fitness_heatmap.png}
+\caption{Distribution of distance (log colour scale); the white line is the champion.}
+\label{fig:showcase-heatmap}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\linewidth}
+\includegraphics[width=\linewidth]{status.png}
+\caption{Termination causes, counted over all bike--track evaluations.}
+\label{fig:showcase-status}
+\end{subfigure}
+\caption{Population-level view of the showcase run.}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth]{metrics.png}
+\caption{Every recorded metric in the showcase run: population mean (line), the population's 10--90\,\% band (shaded), and the champion (dashed).}
+\label{fig:showcase-metrics}
+\end{figure}
+
+\paragraph{What evolves.} \Cref{fig:showcase-metrics} tracks 14 traits. Three
+phases are visible.
+\begin{enumerate}[leftmargin=*]
+  \item \emph{Survival (generations 1--10).} Selection first removes designs that
+  flip. The motor torque jumps to near the maximum (about \SI{68}{N\,m} of
+  \SI{80}{N\,m}). The centre of mass drops below the wheel axles, a pendulum-like
+  configuration that resists flipping and keeps the body nodes away from the
+  ground. The springs soften from about \SI{2600}{} to \SI{1300}{N/m}: evolution
+  discovers \emph{suspension}, which absorbs impacts instead of bouncing the
+  bike off bumps.
+  \item \emph{Lightening (10--45).} The total mass falls steadily from
+  \SI{11}{kg} to about \SI{4}{kg}, and the torque per unit mass rises
+  accordingly. The larger wheel grows from \SI{0.7}{m} to \SI{0.9}{m},
+  increasing the top speed $\omega_{\max}r$.
+  \item \emph{Two large wheels (45--70).} The smaller wheel suddenly grows from
+  \SI{0.65}{m} to \SI{0.9}{m}. Once both wheels are large, the population
+  plateaus. The final champion has wheels of 0.99 and \SI{0.89}{m}, a mass of
+  \SI{2.5}{kg} (the minimum is \SI{2}{kg}), \SI{63}{N\,m} of torque and a centre
+  of mass \SI{0.16}{m} below the axles.
+\end{enumerate}
+The bands show how the population's spread evolves. The distance band
+widens quickly as good designs appear next to bad ones, and then stays wide
+(roughly \SI{200}{}--\SI{300}{m}). Even a converged population contains many
+near-copies of the champion that are knocked off on one of the four tracks by
+small genetic differences, the same sensitivity discussed in
+\cref{sec:robustness}. Trait bands contract as traits become fixed (mass, torque per mass),
+while traits under weak selection keep a wide band (wheelbase, frame size). The
+genetic diversity $\bar\sigma$ falls from $0.288$ to about $0.07$ by
+generation~20 and then stays there, the equilibrium between selection and
+mutation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{champion_gallery.png}
+\caption{Champion body plans of the showcase run (spring width $\propto$ stiffness, node size $\propto$ mass). The body nodes end up tucked between two large wheels.}
+\label{fig:showcase-gallery}
+\end{figure}
+
+\paragraph{Replays.} The champions of generations 1, 10, 30 and 97 racing on
+track 0 are shown in the README animation and can be explored in the web
+player. On that track the generation-1 champion stalls after about \SI{109}{m}
+within \SI{28}{s}, while the generation-97 champion is past \SI{170}{m} at the same time.
+
+\subsection{GA versus random search over five trials}
+\label{sec:trials}
+
+To separate the effect of evolution from luck, we ran five independent trials
+(seeds 1--5, 60 generations) of the GA and of random search with the same
+evaluation budget. For each seed both algorithms start from the same initial
+population.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.49\linewidth}
+\includegraphics[width=\linewidth]{trials_comparison_best_so_far.png}
+\caption{Best distance found so far.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\linewidth}
+\includegraphics[width=\linewidth]{trials_comparison_mean.png}
+\caption{Population mean distance.}
+\end{subfigure}
+\caption{GA versus random search, mean $\pm$ standard deviation over five seeds.}
+\label{fig:trials}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Five trials of 60 generations ($256\times4$ evaluations per generation).}
+\label{tab:trials}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{5}{c}{best distance per seed [m]} & \\
+\cmidrule(lr){2-6}
+algorithm & 1 & 2 & 3 & 4 & 5 & mean $\pm$ std\\
+\midrule
+GA            & 328.0 & 302.8 & 223.3 & 284.7 & 298.4 & $287.5\pm35.0$\\
+random search & 200.6 & 162.1 & 236.9 & 192.1 & 206.4 & $199.6\pm24.1$\\
+\midrule
+\multicolumn{6}{@{}l}{final population mean, GA} & $216.1\pm14.7$\\
+\multicolumn{6}{@{}l}{final population mean, random search} & $12.1\pm2.4$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The results are in \cref{fig:trials} and \cref{tab:trials}. Both algorithms
+start from the same best (\SI{122}{m} on average). Random search improves
+quickly at first, because sampling 256 new bikes per generation finds the
+occasional lucky design, but it saturates around \SI{200}{m}. The GA overtakes it
+after about 10 generations and is still improving at generation 60 (mean best
+\SI{288}{m}). In 24 of the 25 GA/random pairs of runs the GA's best is
+higher. An exact one-sided Mann--Whitney test gives $p = 2/252 \approx 0.008$.
+The difference in the \emph{population} is far larger. The GA population
+travels \SI{216}{m} on average after 60 generations, while a random population
+travels \SI{12}{m}, as at generation~1 ($p=1/252$).
+
+\paragraph{A local optimum.} Seed 3 is the exception. Its best GA bike
+(\SI{223}{m}) is worse than the luckiest random bike of the same seed
+(\SI{237}{m}). In \cref{fig:trials-gallery} this run converged early on a long,
+thin frame with two small wheels (0.54 and \SI{0.58}{m}). That design is
+locally optimal: growing one wheel alone destabilises the bike, so mutation
+cannot escape. This is premature convergence, the classic failure mode of GAs,
+and it motivates the ablations below and diversity-preserving methods
+(\cref{sec:discussion}).
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.78\linewidth]{trials_champion_gallery.png}
+\caption{Champion body plans of the ten trials. GA runs (top five rows) converge
+within a run, but different seeds find different designs: two large wheels
+(seeds 1, 5), a large rear and a small front wheel (seed 2), a long frame (seed
+4), and the small-wheeled local optimum of seed 3. The random-search ``champions''
+(bottom five rows) are simply the best of each new random sample.}
+\label{fig:trials-gallery}
+\end{figure}
+
+\paragraph{Consistent trends across trials.} \Cref{fig:group-metrics} shows,
+for every trait, the across-trial mean of the population mean together with
+two kinds of spread: $\pm1$ standard deviation \emph{across trials}, and the
+average 10--90\,\% range \emph{within} a generation. Some trends are
+reproducible across all GA trials: the total mass falls (from \SI{11}{kg} to about
+\SI{5}{kg}), the torque per unit mass roughly quadruples, the springs soften
+while their damping increases, and the wheelbase and both wheel radii grow.
+Others, such as the height of the centre of mass, vary between seeds. Random
+search, as expected, keeps every trait at its prior distribution.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth]{trials_group_metrics.png}
+\caption{Traits over generations for five GA and five random-search trials. Line: across-trial mean of the population mean. Dark band: $\pm1$ standard deviation across trials. Light band: the average within-generation 10--90\,\% range.}
+\label{fig:group-metrics}
+\end{figure}
+
+\input{sections/08b_generalisation}

@@ -1,0 +1,82 @@
+\section{Chaos, reproducibility and robust fitness}
+\label{sec:robustness}
+
+\subsection{The dynamics are chaotic}
+
+Whether a bike survives a bump depends sensitively on its speed and attitude
+at impact. Each impact amplifies small differences, and after a few dozen
+impacts two almost identical simulations are unrelated. The system has positive
+Lyapunov exponents~\cite{strogatz}. We discovered this through a seemingly
+harmless implementation detail.
+
+\texttt{torch.compile} fuses many element-wise operations into one kernel. Fused
+code evaluates the same formulas but may round intermediate results differently,
+for example by using fused multiply--add instructions. During a preliminary
+single-track run with the compiled engine, we replayed the champions of three
+generations with the eager (non-compiled) engine:
+
+\begin{center}
+\begin{tabular}{@{}rrr@{}}
+\toprule
+champion of generation & compiled (as evolved) & eager replay\\
+\midrule
+1  & \SI{177.7}{m} & \SI{101.9}{m}\\
+13 & \SI{262.5}{m} & \SI{162.1}{m}\\
+40 & \SI{289.3}{m} & \SI{142.5}{m}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each numerical path is deterministic and reproduces itself to the last digit,
+so the discrepancy is not noise in the usual sense. But the distance reached on
+one exact track is partly a property of the \emph{design} and partly a property
+of the \emph{rounding}. A GA that maximises single-track distance will select
+designs that happen to be lucky on that trajectory, i.e.\ it over-fits. Those
+champions would not reproduce on a GPU, with a different library version, or on
+a slightly different track.
+
+\subsection{Fitness as an expectation}
+
+The principled fix is to regard the track as a random variable drawn from the
+distribution $\mathcal T$ defined by the terrain generator, and to maximise the
+expected distance
+\begin{equation}
+  F(\vect g)=\E_{\tau\sim\mathcal T}\big[D(\vect g,\tau)\big]
+  \approx \hat F_T(\vect g) = \frac1T\sum_{k=1}^T D(\vect g,\tau_k).
+\end{equation}
+The tracks $\tau_k$ are generated with seeds $s_0,\dots,s_0+T-1$ and fixed
+for the whole run, which is a common-random-numbers design: all genomes face the
+same tracks, so fitness differences are not polluted by track-to-track variance.
+The estimator's variance falls like $\operatorname{Var}[D]/T$. A
+design can only score well if it copes with all tracks, so luck on a single
+trajectory is averaged out. We use $T=4$ by default. Other aggregates are
+available, the median, or the minimum for a pessimistic, worst-case design.
+
+In the batched engine this costs no code complexity. The $P$ genomes are
+repeated $T$ times, each copy gets a track index, and a single batch of $PT$ bikes is
+simulated. The resulting $(T,P)$ matrix of distances is stored for every
+generation, so the spread of a design's performance across tracks can be
+analysed later.
+
+\subsection{Generalisation to unseen tracks}
+
+$\hat F_T$ is a training objective. To measure over-fitting we evaluate
+champions on $16$ \emph{held-out} tracks (seeds offset by 1000, never used in
+training). \Cref{sec:generalisation} compares runs trained on one track with
+runs trained on four.
+
+\subsection{Reproducibility contract}
+\label{sec:repro}
+
+\begin{itemize}[leftmargin=*]
+  \item For a fixed seed, device type, PyTorch version and \code{sim.compile}
+  setting, a run is bit-for-bit reproducible. The GA draws its random numbers from a
+  seeded \code{torch.Generator}, and the terrain is generated in float64 on the CPU.
+  \item Replays (animations, the web player) rebuild the simulator from the
+  run's saved configuration and therefore follow the same numerical path. The
+  distance a champion reaches in a replay on track $k$ equals the per-track
+  distance recorded during evolution. An end-to-end test checks this.
+  \item Across devices individual trajectories differ. Multi-track fitness
+  makes the \emph{statistics} of runs comparable even though single trajectories
+  are not.
+\end{itemize}

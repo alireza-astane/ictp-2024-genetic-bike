@@ -1,0 +1,64 @@
+\section{Performance}
+\label{sec:performance}
+
+All timings were measured on a laptop CPU (Intel Core i5-10500H, 6 cores, PyTorch
+2.7, float32) with \code{scripts/benchmark\_legacy.py}. The benchmark times
+the step function alone on random genomes. No GPU was available, so CUDA
+performance is not reported. The command \code{genetic-bike benchmark --devices cpu cuda}
+measures it on other hardware.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{benchmark.png}
+\caption{Simulation throughput (bike-steps per second) against the number of bikes simulated together. The legacy code does not benefit from batching; the batched engine scales almost linearly up to thousands of bikes.}
+\label{fig:benchmark}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Time per integration step. Legacy timings varied between runs on the same machine, and the range of two measurements is shown.}
+\label{tab:benchmark}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+engine & 1 bike & 16 bikes & 256 bikes & 1024 bikes & 16\,384 bikes\\
+\midrule
+legacy (NumPy) & 0.33--1.0\,s & \multicolumn{4}{l}{6.4--12.6\,s for 10 bikes}\\
+batched, eager & 0.67\,ms & 0.71\,ms & 0.96\,ms & 1.49\,ms & 6.7\,ms\\
+batched, compiled & 0.081\,ms & 0.088\,ms & 0.142\,ms & 0.302\,ms & 0.79\,ms\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.} \Cref{fig:benchmark,tab:benchmark} show three effects,
+each worth roughly an order of magnitude or more:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Removing the $O(N_{\text{ground}})$ contact search.} The legacy
+  function \code{get\_connection\_info} built an array of shape
+  $(10^6, P, 2, 2)$ and reduced it four times per step (once per RK4 stage),
+  so its cost grows linearly with $P$ and dominates everything else. The
+  height-field lookup is $O(1)$ per wheel.
+  \item \textbf{Batching.} From 1 to 256 bikes the eager step becomes less
+  than $1.5\times$ slower and the compiled one less than $1.8\times$. At these
+  sizes the cost is dominated by the fixed overhead of launching each tensor
+  operation, not by arithmetic, so simulating a population together is almost
+  free.
+  \item \textbf{Compilation.} \code{torch.compile} fuses the step into a few
+  kernels and gives a further 5--8$\times$ at every batch size.
+\end{enumerate}
+Taking the \emph{fastest} legacy measurement for comparison, the peak throughput
+grows from about 1.6 to $2.1\times10^{7}$ bike-steps per second. For a fair,
+same-task comparison, one simulated second for ten bikes took the legacy code
+about \SI{640}{s} (100 steps of \SI{10}{ms}). The new engine needs
+\SI{22}{ms} for sixteen bikes (250 steps of \SI{4}{ms}), a speedup of about
+$3\times10^4$, with a smaller time step that is also provably stable.
+
+\paragraph{Cost of evolution.} A GA generation of $256\times4$ bikes and up to
+15\,000 steps takes about \SI{7}{s} on this CPU, and the 100-generation
+showcase run \SI{12}{min}. Each run occupies about one core, because the fused
+kernels for about 1000 bikes are too small to be worth multithreading. The 18
+runs of \cref{sec:results} were therefore executed four at a time.
+
+\paragraph{GPUs.} At around 1000 bikes per batch the step is bound by launch
+overhead, so a GPU would mostly pay off for batches of tens of thousands of
+bikes: larger populations, more tracks per genome, or several independent runs
+merged into one batch. The engine supports all of these without code changes.

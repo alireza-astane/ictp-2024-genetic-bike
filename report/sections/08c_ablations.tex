@@ -1,0 +1,57 @@
+\subsection{Ablations of the GA}
+\label{sec:ablations}
+
+Starting from the baseline of seed 1 (tournament size $k=3$, mutation
+probability $p_m=0.08$, four elites), we changed one hyper-parameter at a time
+(\cref{fig:ablations,tab:ablations}). Each variant was run once, and the
+seed-to-seed spread of the baseline is about \SI{35}{m} (\cref{tab:trials}),
+so only large effects and qualitative patterns should be read from this table.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{ablations.png}
+\caption{Single-seed ablations: best distance so far, population mean and genetic diversity.}
+\label{fig:ablations}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Ablations (seed 1, 60 generations).}
+\label{tab:ablations}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+variant & best [m] & gen.\ to \SI{250}{m} & pop.\ mean [m] & diversity\\
+\midrule
+baseline ($k=3$, $p_m=0.08$, $e=4$) & 328.0 & 16 & 235.6 & 0.073\\
+weaker selection, $k=2$            & 301.2 & 19 & 219.4 & 0.103\\
+stronger selection, $k=6$          & 318.3 &  9 & 229.3 & 0.066\\
+less mutation, $p_m=0.02$          & 295.9 & 18 & 229.0 & 0.039\\
+more mutation, $p_m=0.25$          & 341.5 &  9 & 227.6 & 0.088\\
+no elitism, $e=0$                  & 326.3$^{\ast}$ & 14 & 233.3 & 0.076\\
+\bottomrule
+\multicolumn{5}{@{}l}{\footnotesize $^\ast$ best ever; the champion of the last generation reaches only \SI{304.9}{m}.}
+\end{tabular}
+\end{table}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Selection pressure.} With $k=2$ the population keeps more diversity
+  (0.103) but improves more slowly. With $k=6$ it reaches \SI{250}{m} after 9
+  generations instead of 16, at the price of slightly lower final diversity.
+  This is the exploitation/exploration trade-off predicted by the takeover-time
+  argument of \cref{sec:evolution}.
+  \item \textbf{Mutation.} At $p_m=0.02$ diversity collapses to 0.039, half the
+  baseline, and the best stalls at \SI{296}{m}: once crossover has nothing left
+  to recombine, the search stops. At $p_m=0.25$ (about 7 mutated genes per
+  child) the GA finds the best bike of all runs (\SI{342}{m}) and reaches
+  \SI{250}{m} fastest. For this 28-gene problem the default mutation rate errs on
+  the low side.
+  \item \textbf{Elitism.} Without elites, good genomes can be destroyed by
+  variation. The best-so-far curve still reaches \SI{326}{m}, but the champion of
+  the final generation is \SI{21}{m} worse, and the champion curve is no longer
+  monotone. Elitism costs nothing and guarantees that progress is kept.
+\end{itemize}
+The population mean is almost the same in all variants (about
+\SI{220}{}--\SI{235}{m}). The hyper-parameters mostly affect how fast and how
+far the \emph{best} individuals advance, not the typical quality of the
+population.

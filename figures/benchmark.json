@@ -1,0 +1,138 @@
+[
+ {
+  "backend": "legacy (NumPy, workshop)",
+  "population": 1,
+  "ms_per_step": 1015.3661043320122,
+  "bike_steps_per_s": 0.9848664395369774
+ },
+ {
+  "backend": "legacy (NumPy, workshop)",
+  "population": 2,
+  "ms_per_step": 2033.6927919997834,
+  "bike_steps_per_s": 0.9834327032419423
+ },
+ {
+  "backend": "legacy (NumPy, workshop)",
+  "population": 5,
+  "ms_per_step": 6665.98039833237,
+  "bike_steps_per_s": 0.750077213135948
+ },
+ {
+  "backend": "legacy (NumPy, workshop)",
+  "population": 10,
+  "ms_per_step": 12631.516332333073,
+  "bike_steps_per_s": 0.7916705909964947
+ },
+ {
+  "backend": "cpu eager",
+  "device": "cpu",
+  "mode": "eager",
+  "population": 1,
+  "ms_per_step": 0.6684408633494362,
+  "bike_steps_per_s": 1496.0186530027217
+ },
+ {
+  "backend": "cpu eager",
+  "device": "cpu",
+  "mode": "eager",
+  "population": 16,
+  "ms_per_step": 0.7127859066774059,
+  "bike_steps_per_s": 22447.1329330608
+ },
+ {
+  "backend": "cpu eager",
+  "device": "cpu",
+  "mode": "eager",
+  "population": 64,
+  "ms_per_step": 0.7640540166660988,
+  "bike_steps_per_s": 83763.71120887491
+ },
+ {
+  "backend": "cpu eager",
+  "device": "cpu",
+  "mode": "eager",
+  "population": 256,
+  "ms_per_step": 0.959372766665183,
+  "bike_steps_per_s": 266841.01206027134
+ },
+ {
+  "backend": "cpu eager",
+  "device": "cpu",
+  "mode": "eager",
+  "population": 1024,
+  "ms_per_step": 1.4885672000188304,
+  "bike_steps_per_s": 687909.823612294
+ },
+ {
+  "backend": "cpu eager",
+  "device": "cpu",
+  "mode": "eager",
+  "population": 4096,
+  "ms_per_step": 3.1879855533285686,
+  "bike_steps_per_s": 1284823.890034061
+ },
+ {
+  "backend": "cpu eager",
+  "device": "cpu",
+  "mode": "eager",
+  "population": 16384,
+  "ms_per_step": 6.73281192665551,
+  "bike_steps_per_s": 2433455.7653593435
+ },
+ {
+  "backend": "cpu compiled",
+  "device": "cpu",
+  "mode": "compiled",
+  "population": 1,
+  "ms_per_step": 0.08081520332780201,
+  "bike_steps_per_s": 12373.909349009587
+ },
+ {
+  "backend": "cpu compiled",
+  "device": "cpu",
+  "mode": "compiled",
+  "population": 16,
+  "ms_per_step": 0.08799935999074175,
+  "bike_steps_per_s": 181819.5041609772
+ },
+ {
+  "backend": "cpu compiled",
+  "device": "cpu",
+  "mode": "compiled",
+  "population": 64,
+  "ms_per_step": 0.09338506999483798,
+  "bike_steps_per_s": 685334.3902139573
+ },
+ {
+  "backend": "cpu compiled",
+  "device": "cpu",
+  "mode": "compiled",
+  "population": 256,
+  "ms_per_step": 0.14239480665613277,
+  "bike_steps_per_s": 1797818.3756252488
+ },
+ {
+  "backend": "cpu compiled",
+  "device": "cpu",
+  "mode": "compiled",
+  "population": 1024,
+  "ms_per_step": 0.302125829985016,
+  "bike_steps_per_s": 3389316.29927433
+ },
+ {
+  "backend": "cpu compiled",
+  "device": "cpu",
+  "mode": "compiled",
+  "population": 4096,
+  "ms_per_step": 0.6116187666824165,
+  "bike_steps_per_s": 6696982.210369047
+ },
+ {
+  "backend": "cpu compiled",
+  "device": "cpu",
+  "mode": "compiled",
+  "population": 16384,
+  "ms_per_step": 0.7894877966706796,
+  "bike_steps_per_s": 20752695.695984628
+ }
+]

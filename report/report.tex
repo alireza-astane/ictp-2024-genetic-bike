@@ -1,0 +1,140 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------- packages
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{bm}
+\usepackage{siunitx}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,decorations.pathmorphing,fit,backgrounds}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+% ---------------------------------------------------------------- style
+\definecolor{okblue}{HTML}{0072B2}
+\definecolor{okorange}{HTML}{D55E00}
+\definecolor{okgreen}{HTML}{009E73}
+\definecolor{okpurple}{HTML}{CC79A7}
+\definecolor{okyellow}{HTML}{E69F00}
+\definecolor{ground}{HTML}{5B4636}
+\definecolor{codebg}{HTML}{F6F4EF}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{black!15},
+  keywordstyle=\color{okblue}\bfseries,
+  commentstyle=\color{black!55}\itshape,
+  stringstyle=\color{okorange},
+  showstringspaces=false, breaklines=true,
+  columns=fullflexible, keepspaces=true,
+  xleftmargin=2pt, xrightmargin=2pt,
+}
+\lstdefinelanguage{yaml}{morekeywords={true,false}, morecomment=[l]{\#}, morestring=[b]"}
+
+\newtheorem{proposition}{Proposition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\x}{\vect{x}}
+\newcommand{\vel}{\vect{v}}
+\newcommand{\nhat}{\hat{\vect{n}}}
+\newcommand{\that}{\hat{\vect{t}}}
+\newcommand{\uhat}{\hat{\vect{u}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.35em}
+\graphicspath{{figures/}}
+
+\title{\textbf{Genetic Bike}\\[4pt]
+\large Evolving two-dimensional mass--spring vehicles with a genetic algorithm\\
+and a batched, GPU-ready PyTorch physics engine}
+\author{Alireza Astane\\[2pt]
+\small based on the ICTP workshop group project (SMR 3696, 2024)\\
+\small with Milan Kočí, Aref Ghorbani and ikemmerer}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We evolve the body plans of simple two-wheeled vehicles — four point masses
+connected by six damped springs, two of them motorised wheels — so that they
+travel as far as possible over procedurally generated, increasingly rough
+terrain. The project began as a group project at an ICTP workshop, where an
+object-oriented simulator turned out to be too slow (and too buggy) to observe
+evolution at all. This report documents a complete redesign. The physics is
+rewritten as a \emph{batched} tensor program in PyTorch that simulates
+thousands of bikes simultaneously on a CPU or a GPU. It includes wheel spin,
+penalty-based contact, regularised Coulomb friction and a DC-motor torque
+curve, and every step is a pure, compilable and differentiable function. The
+genetic algorithm is real-coded (tournament selection, simulated binary
+crossover, Gaussian mutation, elitism) and decoupled from the simulator through
+an ask/tell interface. We derive the model and the stability bounds that fix
+the time step, and show that the dynamics are chaotic: a change of floating-point
+rounding alone changes a champion's distance from \SI{178}{m} to \SI{102}{m}.
+This motivates a robust fitness averaged over several tracks. The new engine is
+more than four orders of magnitude faster than the original code. Over several
+independent trials the GA clearly outperforms random search, and we analyse
+how morphology evolves, how the population's spread contracts, and how well
+champions generalise to unseen tracks. All results are reproducible with one
+script, and an interactive web player lets readers watch the evolved bikes.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\input{sections/01_introduction}
+\input{sections/02_evolution}
+\input{sections/03_physics}
+\input{sections/04_numerics}
+\input{sections/05_robustness}
+\input{sections/06_implementation}
+\input{sections/07_performance}
+\input{sections/08_results}
+\input{sections/09_discussion}
+
+\appendix
+\input{sections/A_appendix}
+
+\begin{thebibliography}{99}
+\bibitem{holland1975} J.~H. Holland, \emph{Adaptation in Natural and Artificial Systems}. University of Michigan Press, 1975.
+\bibitem{goldberg1989} D.~E. Goldberg, \emph{Genetic Algorithms in Search, Optimization and Machine Learning}. Addison-Wesley, 1989.
+\bibitem{goldberg1991} D.~E. Goldberg and K.~Deb, ``A comparative analysis of selection schemes used in genetic algorithms,'' in \emph{Foundations of Genetic Algorithms}, 1991, pp.~69--93.
+\bibitem{deb1995} K.~Deb and R.~B. Agrawal, ``Simulated binary crossover for continuous search space,'' \emph{Complex Systems}, vol.~9, pp.~115--148, 1995.
+\bibitem{eiben2015} A.~E. Eiben and J.~E. Smith, \emph{Introduction to Evolutionary Computing}, 2nd~ed. Springer, 2015.
+\bibitem{sims1994} K.~Sims, ``Evolving virtual creatures,'' in \emph{Proc. SIGGRAPH}, 1994, pp.~15--22.
+\bibitem{boxcar} R.~Smith, ``BoxCar2D: a genetic algorithm car evolution,'' \url{http://boxcar2d.com}, 2010.
+\bibitem{hairer2006} E.~Hairer, C.~Lubich and G.~Wanner, \emph{Geometric Numerical Integration}, 2nd~ed. Springer, 2006.
+\bibitem{baraff1997} D.~Baraff and A.~Witkin, ``Physically based modeling,'' SIGGRAPH course notes, 1997.
+\bibitem{hansen2001} N.~Hansen and A.~Ostermeier, ``Completely derandomized self-adaptation in evolution strategies,'' \emph{Evolutionary Computation}, vol.~9, no.~2, pp.~159--195, 2001.
+\bibitem{lehman2011} J.~Lehman and K.~O. Stanley, ``Abandoning objectives: evolution through the search for novelty alone,'' \emph{Evolutionary Computation}, vol.~19, no.~2, pp.~189--223, 2011.
+\bibitem{freeman2021} C.~D. Freeman \emph{et~al.}, ``Brax --- a differentiable physics engine for large scale rigid body simulation,'' \emph{NeurIPS Datasets and Benchmarks}, 2021.
+\bibitem{degrave2019} J.~Degrave, M.~Hermans, J.~Dambre and F.~wyffels, ``A differentiable physics engine for deep learning in robotics,'' \emph{Frontiers in Neurorobotics}, vol.~13, 2019.
+\bibitem{paszke2019} A.~Paszke \emph{et~al.}, ``PyTorch: an imperative style, high-performance deep learning library,'' \emph{NeurIPS}, 2019.
+\bibitem{ansel2024} J.~Ansel \emph{et~al.}, ``PyTorch 2: faster machine learning through dynamic Python bytecode transformation and graph compilation,'' \emph{ASPLOS}, 2024.
+\bibitem{strogatz} S.~H. Strogatz, \emph{Nonlinear Dynamics and Chaos}, 2nd~ed. Westview Press, 2015.
+\bibitem{wang2019} R.~Wang, J.~Lehman, J.~Clune and K.~O. Stanley, ``Paired open-ended trailblazer (POET),'' \emph{arXiv:1901.01753}, 2019.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,132 @@
+\section{Numerical integration}
+\label{sec:numerics}
+
+Writing $\vect s=(\x,\vel,\theta,\omega)$, \eqref{eq:newton}--\eqref{eq:euler}
+form the first-order system $\dot{\vect s}=\vect f(\vect s)$. Two integrators
+are implemented.
+
+\subsection{Semi-implicit Euler}
+
+The default scheme updates velocities first and then positions with the
+\emph{new} velocities:
+\begin{equation}
+  \vel_{t+1} = \vel_t + \Delta t\,\vect a(\x_t,\vel_t),\qquad
+  \x_{t+1} = \x_t + \Delta t\,\vel_{t+1},
+  \label{eq:sie}
+\end{equation}
+and the same for $(\omega,\theta)$. For Hamiltonian systems
+\eqref{eq:sie} is \emph{symplectic}~\cite{hairer2006}: it exactly conserves a
+modified energy that is $O(\Delta t)$-close to the true one. Energy errors
+therefore oscillate instead of accumulating, which matters over 15\,000 steps.
+The scheme needs a single force evaluation per step.
+
+\subsection{Stability analysis}
+\label{sec:stability}
+
+\paragraph{Undamped oscillator.}
+For $\ddot x=-\Omega^2x$, one step of \eqref{eq:sie} is the linear map
+\begin{equation}
+  \begin{pmatrix}x\\v\end{pmatrix}_{t+1} = M\begin{pmatrix}x\\v\end{pmatrix}_t,\qquad
+  M=\begin{pmatrix}1-\Omega^2\Delta t^2 & \Delta t\\ -\Omega^2\Delta t & 1\end{pmatrix}.
+\end{equation}
+Since $\det M=1$, the eigenvalues satisfy $\lambda_1\lambda_2=1$ and
+$\lambda_1+\lambda_2=\operatorname{tr}M=2-\Omega^2\Delta t^2$. They form a complex
+conjugate pair on the unit circle, so the motion is bounded and oscillating,
+if and only if $|\operatorname{tr}M|\le2$:
+\begin{equation}
+  \Delta t\le\frac{2}{\Omega}.
+  \label{eq:stab-spring}
+\end{equation}
+Otherwise one eigenvalue has modulus larger than one and the solution grows
+exponentially.
+
+\paragraph{Pure damping.}
+For $\dot v=-\gamma v$, \eqref{eq:sie} gives $v_{t+1}=(1-\gamma\Delta t)v_t$,
+which is stable for
+\begin{equation}
+  \Delta t\le\frac{2}{\gamma}.
+  \label{eq:stab-damp}
+\end{equation}
+(For $\gamma\Delta t>1$ the velocity flips sign every step but still decays.)
+
+\paragraph{Worst case over the genome box.}
+The step must be stable for every genome. The fastest modes belong to the
+lightest node attached to the stiffest and most damped springs. A node takes
+part in three springs, and for relative motion of two equal masses the
+effective rate doubles:
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+mode & worst case & rate & bound on $\Delta t$\\
+\midrule
+spring        & $m=\SI{0.5}{kg}$, $3\times k=\SI{5000}{N/m}$ & $\Omega=\sqrt{2\cdot3\cdot5000/0.5}\approx\SI{245}{s^{-1}}$ & \SI{8.2}{ms}\\
+spring damper & $3\times c=\SI{30}{N\,s/m}$ & $\gamma=2\cdot3\cdot30/0.5=\SI{360}{s^{-1}}$ & \SI{5.6}{ms}\\
+contact       & $k_c=\SI{2e4}{s^{-2}}$ & $\Omega=\SI{141}{s^{-1}}$ & \SI{14}{ms}\\
+contact damper& $c_c=\SI{120}{s^{-1}}$ & $\gamma=\SI{120}{s^{-1}}$ & \SI{16.7}{ms}\\
+friction      & adaptive \eqref{eq:adaptive} & $\lambda\Delta t\le1$ & always\\
+\bottomrule
+\end{tabular}
+\end{center}
+We choose $\Delta t=\SI{4}{ms}$, below the tightest bound (the spring damper)
+with a safety margin, because modes couple and the bounds hold mode by mode.
+The table also explains the gene ranges. With damping up to
+\SI{60}{N\,s/m} (an early choice) the bound drops to \SI{2.8}{ms}, and extreme
+genomes did blow up. A unit test simulates 512 random genomes plus the two
+corners $\vect g=\vect 0$ and $\vect g=\vect 1$ of the box and requires every
+value to stay finite. A \SI{60}{s} evaluation takes 15\,000 steps.
+
+\subsection{Classical Runge--Kutta}
+
+For validation the engine also implements RK4,
+\begin{equation}
+\begin{aligned}
+  \vect k_1&=\vect f(\vect s_t), &
+  \vect k_2&=\vect f(\vect s_t+\tfrac{\Delta t}{2}\vect k_1),\\
+  \vect k_3&=\vect f(\vect s_t+\tfrac{\Delta t}{2}\vect k_2), &
+  \vect k_4&=\vect f(\vect s_t+\Delta t\,\vect k_3),
+\end{aligned}
+\qquad
+\vect s_{t+1}=\vect s_t+\tfrac{\Delta t}{6}(\vect k_1+2\vect k_2+2\vect k_3+\vect k_4).
+\end{equation}
+It is fourth-order accurate for smooth dynamics but costs four force
+evaluations. Contact forces switch on and off, so the dynamics are only
+piecewise smooth, and the high order buys little during impacts. RK4 is used in
+the energy-conservation test.
+
+\subsection{The bug in the original integrator}
+\label{sec:legacy}
+
+The workshop code also used RK4, but updated positions as
+\[\code{R += (theta1 + 2*theta2 + 2*theta3 + theta4) / 6},\]
+where the \code{theta}s are velocities. The factor $\Delta t$ is missing, so displacements were 100 times too
+large at $\Delta t=\SI{0.01}{s}$. The intermediate stages used
+\code{R + theta/2} instead of \code{R + dt*theta/2}. Contact was handled by
+removing the normal component of the velocity after each stage, without any
+restoring force, so wheels sank into the ground (a wheel of radius 1 settled
+at height 0.40 on flat ground). Other issues: \code{get\_torques()} returned the
+first wheel's torque twice, damping acted on absolute velocities, the GA's
+bit-string encoding wrote 28 binary strings into a row meant for 28 bits, and the
+GA was never connected to the simulator.
+
+\subsection{Validation against analytic solutions}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+test & expected behaviour \\
+\midrule
+free fall & $y(t)=y_0-\frac12gt^2$, $v(t)=-gt$ for every node (rigid motion preserved)\\
+oscillation period & two masses on one spring: $T=2\pi\sqrt{\mu/k}$, $\mu=m/2$, within 2\,\% for both integrators\\
+energy & no damping, no gravity: kinetic + elastic energy conserved to 0.1\,\% over 5000 RK4 steps\\
+rest & a bike dropped on flat ground settles on its wheels (penetration $<\SI{2}{cm}$), no drift\\
+motor & a driven bike advances and never exceeds $\omega_{\max}r$ (5\,\% tolerance)\\
+friction & with $\mu=0.3$ a $0.6$ slope cannot be climbed\\
+crash & an upside-down bike is flagged as crashed\\
+stability & 514 random and extreme genomes stay finite\\
+batching & a batch gives the same result as simulating bikes one by one ($10^{-9}$, float64)\\
+gradients & back-propagation through a rollout gives finite, non-zero genome gradients\\
+devices & CPU and CUDA agree in float64 (runs when a GPU is present)\\
+\bottomrule
+\end{tabularx}
+\end{center}
