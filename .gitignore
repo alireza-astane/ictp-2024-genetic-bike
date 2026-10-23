@@ -161,3 +161,21 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
+
+# Local tooling
+.claude/
+CLAUDE.md
+.vscode/
+
+# Generated outputs
+runs/
+outputs/
+report/build/
+*.aux
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.toc
+*.out
+*.bbl
+*.blg

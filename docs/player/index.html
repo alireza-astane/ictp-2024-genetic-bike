@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Genetic Bike Player</title>
+  <link rel="stylesheet" href="player.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 20" width="32" height="20"><circle cx="7" cy="13" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="25" cy="13" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 13 L14 4 L21 6 L25 13 M14 4 L25 13 M7 13 L21 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </span>
+      <h1>Genetic Bike <span class="muted">player</span></h1>
+    </div>
+    <label class="run-select">Run
+      <select id="run"></select>
+    </label>
+  </header>
+
+  <main>
+    <section class="stage">
+      <canvas id="world" aria-label="Simulation view"></canvas>
+      <div class="hud">
+        <div id="clock" class="clock">t = 0.0 s</div>
+        <ol id="board" class="board"></ol>
+      </div>
+      <canvas id="minimap" class="minimap" aria-label="Track overview"></canvas>
+    </section>
+
+    <section class="controls">
+      <button id="play" class="primary" title="Play / pause (space)">▶ Play</button>
+      <button id="restart" title="Restart (r)">⟲</button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline">
+      <label>Speed
+        <select id="speed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <label class="check"><input id="follow" type="checkbox" checked> follow leader</label>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Champions</h2>
+        <div class="presets">
+          <button data-preset="firstlast">First vs last</button>
+          <button data-preset="spread">Every few gens</button>
+          <button data-preset="all">All</button>
+          <button data-preset="best">Best only</button>
+        </div>
+      </div>
+      <div id="chips" class="chips"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Evolution</h2>
+        <label>Metric <select id="metric"></select></label>
+      </div>
+      <canvas id="chart" class="chart" aria-label="Metric over generations"></canvas>
+      <p class="legend"><span class="sw champ"></span>champion <span class="sw mean"></span>population mean <span class="sw band"></span>10–90 % of population</p>
+    </section>
+
+    <section class="panel">
+      <h2>Selected bike</h2>
+      <div id="genes" class="genes"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span id="meta"></span>
+    <a href="../">documentation</a>
+  </footer>
+  <script src="player.js"></script>
+</body>
+</html>
