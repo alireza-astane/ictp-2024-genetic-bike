@@ -1,15 +1,27 @@
-# Genetic Bike
-
-**Evolving two-wheeled mass–spring vehicles with a genetic algorithm and a batched, GPU-ready PyTorch physics engine.**
-
-[![CI/CD](https://github.com/alireza-astane/Genetic_Bike/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/alireza-astane/Genetic_Bike/actions/workflows/ci-cd.yml)
-[![Docs](https://img.shields.io/badge/docs-online-0072B2)](https://alireza-astane.github.io/Genetic_Bike/)
-[![Player](https://img.shields.io/badge/web%20player-try%20it-D55E00)](https://alireza-astane.github.io/Genetic_Bike/player/)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![PyTorch](https://img.shields.io/badge/PyTorch-CPU%20%7C%20CUDA%20%7C%20MPS-EE4C2C)
+<h1 align="center">Genetic Bike</h1>
 
 <p align="center">
-  <img src="docs/assets/hero.gif" alt="Champions of generations 1, 10, 30 and 97 racing on the same track" width="640">
+  <b>Evolving two-wheeled mass–spring vehicles with a genetic algorithm<br>and a batched, GPU-ready PyTorch physics engine.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/alireza-astane/Genetic_Bike/actions/workflows/ci-cd.yml"><img src="https://github.com/alireza-astane/Genetic_Bike/actions/workflows/ci-cd.yml/badge.svg" alt="CI/CD"></a>
+  <a href="https://alireza-astane.github.io/Genetic_Bike/"><img src="https://img.shields.io/badge/docs-online-0072B2" alt="Docs"></a>
+  <a href="https://alireza-astane.github.io/Genetic_Bike/player/"><img src="https://img.shields.io/badge/web%20player-try%20it-D55E00" alt="Web player"></a>
+  <a href="https://alireza-astane.github.io/Genetic_Bike/assets/report.pdf"><img src="https://img.shields.io/badge/report-PDF-6c4c9c" alt="Report"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/PyTorch-CPU%20%7C%20CUDA%20%7C%20MPS-EE4C2C" alt="PyTorch">
+</p>
+
+<p align="center">
+  <a href="https://alireza-astane.github.io/Genetic_Bike/player/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/player_dark.gif">
+      <img src="docs/assets/player_light.gif" alt="The interactive web player: champions of four generations racing, with the evolution of the fitness below" width="820">
+    </picture>
+  </a>
+  <br>
+  <sub>The <a href="https://alireza-astane.github.io/Genetic_Bike/player/"><b>interactive web player</b></a>: champions of generations 1, 37, 73 and 100 race as ghosts on the same track, while the chart shows how the champion and the population evolved. Click to open it.</sub>
 </p>
 
 Each bike has four point masses: two motorised wheels and two body nodes, joined by six damped springs. Its
@@ -18,8 +30,20 @@ constants. A genetic algorithm breeds bikes that travel as far as possible over 
 increasingly rough terrain. The whole population is simulated **at once** as a handful of tensors, so a
 generation of 256 bikes × 4 tracks × 60 s takes a few seconds on a laptop CPU.
 
-The animation shows the champions of generations 1, 10, 30 and 97 of one run on the same track. In 100
-generations the best bike goes from **132 m to 343 m**, and the population average from **12 m to 252 m**.
+In 100 generations the best bike goes from **132 m to 343 m**, and the population average from **12 m to 252 m**.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/best_bike.gif" alt="The best evolved bike driving its complete 60 s run"><br>
+      <sub><b>The best bike</b> (generation 97): its complete 60 s run, 332.6 m without a crash</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/hero.gif" alt="Champions of generations 1, 10, 30 and 97 in separate lanes"><br>
+      <sub><b>Evolution in lanes</b>: champions of generations 1, 10, 30 and 97 on the same track</sub>
+    </td>
+  </tr>
+</table>
 
 ## Highlights
 
@@ -48,7 +72,7 @@ pip install -e ".[dev]"
 genetic-bike evolve --config configs/quick.yaml          # 1-minute smoke run
 genetic-bike evolve --config configs/default.yaml        # the showcase run (~12 min on a laptop CPU)
 genetic-bike report runs/showcase --animations           # figures
-genetic-bike replay runs/showcase --generations 1 10 30 -1 --layout lanes   # the GIF above
+genetic-bike replay runs/showcase --generations 1 10 30 -1 --layout lanes   # the lanes GIF
 ```
 
 With Docker:
@@ -73,11 +97,6 @@ docker run --rm --gpus all -v "$PWD/runs:/app/runs" genetic-bike:cuda evolve --c
 
 ## Results at a glance
 
-<p align="center">
-  <img src="docs/assets/best_bike.gif" alt="The best evolved bike driving its complete 60 s run" width="640"><br>
-  <em>The best bike of the showcase run (generation 97): its complete 60 s run on track 0, 332.6 m without a crash
-  (mean over the four training tracks: 343 m). Also available as <a href="docs/assets/best_bike.mp4">MP4</a>.</em>
-</p>
 
 <p align="center">
   <img src="docs/assets/fitness.png" width="48%" alt="distance per generation">

@@ -85,6 +85,21 @@
   const centreX = (fr) => (fr[0] + fr[2] + fr[4] + fr[6]) / 4;
   const centreY = (fr) => (fr[1] + fr[3] + fr[5] + fr[7]) / 4;
 
+  // URL parameters (handy for sharing a view, and for recording the README animation):
+  //   ?run=showcase.json&preset=spread&metric=total_mass&t=12.5&theme=dark&follow=0
+  const PARAMS = new URLSearchParams(location.search);
+  if (PARAMS.get("theme")) document.documentElement.dataset.theme = PARAMS.get("theme");
+
+  function applyUrlParams() {
+    if (PARAMS.get("preset")) applyPreset(PARAMS.get("preset"));
+    if (PARAMS.get("metric")) { ui.metric.value = PARAMS.get("metric"); drawChart(); }
+    if (PARAMS.get("follow") === "0") ui.follow.checked = false;
+    if (PARAMS.get("t") !== null) {
+      state.t = Math.min(Number(PARAMS.get("t")), state.duration);
+      ui.scrub.value = Math.round((state.t / state.duration) * 1000);
+    }
+  }
+
   // ---------------------------------------------------------------- loading
   async function loadIndex() {
     try {
@@ -99,9 +114,10 @@
         if (i === 0) o.selected = true;
         ui.run.appendChild(o);
       });
-      const fromUrl = new URLSearchParams(location.search).get("run");
+      const fromUrl = PARAMS.get("run");
       if (fromUrl) ui.run.value = fromUrl;
       await loadRun(ui.run.value);
+      applyUrlParams();
     } catch (err) {
       ui.meta.textContent = "Could not load data/index.json — serve this folder over HTTP (e.g. python -m http.server).";
       console.error(err);
@@ -402,11 +418,15 @@
     ctx.font = "11px system-ui, sans-serif";
     ctx.lineWidth = 1;
     ctx.textAlign = "right";
-    for (let k = 0; k <= 4; k++) {
-      const v = ymin + ((ymax - ymin) * k) / 4;
+    // "nice" round tick values: 1, 2 or 5 times a power of ten
+    const raw = (ymax - ymin) / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const yStep = [1, 2, 5, 10].map((m) => m * mag).find((v) => v >= raw);
+    const digits = Math.max(0, -Math.floor(Math.log10(yStep)));
+    for (let v = Math.ceil(ymin / yStep) * yStep; v <= ymax + 1e-9; v += yStep) {
       const y = py(v);
       ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
-      ctx.fillText(Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2), L - 6, y + 4);
+      ctx.fillText(v.toFixed(digits), L - 6, y + 4);
     }
     ctx.textAlign = "center";
     const step = Math.max(1, Math.round(gens.length / 8));

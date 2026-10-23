@@ -77,6 +77,18 @@ mkdocs serve                       # http://127.0.0.1:8000
 cd report && latexmk -pdf report.tex
 ```
 
+## README animations
+
+```bash
+genetic-bike replay runs/showcase --generations 1 10 30 -1 --layout lanes --speed 2 --out docs/assets/hero.gif
+genetic-bike replay runs/showcase --generations 97 --duration 60 --speed 2 --out docs/assets/best_bike.gif
+python scripts/record_player.py --theme light --out docs/assets/player_light   # records the web player
+python scripts/record_player.py --theme dark  --out docs/assets/player_dark
+```
+
+The player accepts URL parameters (`?run=showcase.json&preset=spread&metric=total_mass&t=12&theme=dark`),
+which is how `record_player.py` captures exact frames. They are also handy for sharing a particular view.
+
 ## Repository layout
 
 ```

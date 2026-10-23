@@ -2,7 +2,11 @@
 
 **Evolving two-wheeled mass–spring vehicles with a genetic algorithm and a batched, GPU-ready PyTorch physics engine.**
 
-![Champions of generations 1, 10, 30 and 97 racing on the same track](assets/hero.gif){ width="640" }
+[![The interactive web player](assets/player_light.gif#only-light){ width="820" }](player/index.html)
+[![The interactive web player](assets/player_dark.gif#only-dark){ width="820" }](player/index.html)
+
+*The [interactive web player](player/index.html): champions of four generations race on the same track while the
+chart shows the evolution of the champion and the population.*
 
 Each bike has four point masses: two motorised wheels and two body nodes, joined by six damped springs.
 Its 28 genes encode the geometry, the masses, the wheel radii, the motor torques and the spring constants.
