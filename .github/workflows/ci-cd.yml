@@ -66,6 +66,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Build the CPU image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          tags: genetic-bike:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Test the image
+        run: |
+          docker run --rm genetic-bike:ci info
+          docker run --rm genetic-bike:ci evolve --config configs/quick.yaml --set ga.generations=2 --quiet
       - name: Log in to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/login-action@v3
@@ -73,21 +86,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build (and push on main) the CPU image
+      - name: Push to GHCR (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile
-          load: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          push: true
+          # only registry-qualified tags: a bare tag would be pushed to Docker Hub
           tags: |
-            genetic-bike:ci
             ghcr.io/${{ github.repository_owner }}/genetic-bike:latest
+            ghcr.io/${{ github.repository_owner }}/genetic-bike:${{ github.sha }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Test the image
-        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-        run: docker run --rm genetic-bike:ci info
 
   report:
     runs-on: ubuntu-latest
