@@ -179,3 +179,11 @@ report/build/
 *.out
 *.bbl
 *.blg
+
+# built by CI (copied from report/report.pdf)
+docs/assets/report.pdf
+site/
+
+# generated figures (copies live in docs/assets and report/figures); keep the raw data
+figures/*
+!figures/*.json

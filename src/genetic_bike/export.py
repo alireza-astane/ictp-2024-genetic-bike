@@ -117,7 +117,10 @@ def write_index(directory: str | Path) -> Path:
             continue
         meta = json.loads(f.read_text())["meta"]
         entries.append({"file": f.name, "name": meta["name"], "algorithm": meta["algorithm"],
-                        "best_fitness": meta["best_fitness"]})  # fmt: skip
+                        "best_fitness": meta["best_fitness"], "tracks": meta.get("tracks", 1)})  # fmt: skip
+    # fitness is only comparable between runs with the same number of training tracks:
+    # most tracks first, then best run first (the player opens the first entry)
+    entries.sort(key=lambda e: (-e["tracks"], -e["best_fitness"]))
     path = directory / "index.json"
     path.write_text(json.dumps({"runs": entries}, indent=1))
     return path

@@ -1,0 +1,27 @@
+# NVIDIA GPU image.  Needs the NVIDIA Container Toolkit on the host.
+# Build:  docker build -f Dockerfile.cuda -t genetic-bike:cuda .
+# Run:    docker run --rm --gpus all -v "$PWD/runs:/app/runs" genetic-bike:cuda \
+#             evolve --config configs/default.yaml --device cuda
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    MPLBACKEND=Agg
+
+# a C compiler is needed by Triton / torch.compile at run time
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+# torch is already provided by the base image
+RUN pip install .
+
+COPY configs ./configs
+
+VOLUME ["/app/runs"]
+ENTRYPOINT ["genetic-bike"]
+CMD ["info"]

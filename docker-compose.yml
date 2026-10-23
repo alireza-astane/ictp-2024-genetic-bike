@@ -1,0 +1,34 @@
+# docker compose run --rm cpu evolve --config configs/default.yaml
+# docker compose run --rm gpu evolve --config configs/default.yaml --device cuda
+# docker compose up docs   ->  http://localhost:8000  (documentation + web player)
+services:
+  cpu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: genetic-bike:cpu
+    volumes:
+      - ./runs:/app/runs
+
+  gpu:
+    build:
+      context: .
+      dockerfile: Dockerfile.cuda
+    image: genetic-bike:cuda
+    volumes:
+      - ./runs:/app/runs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  docs:
+    image: squidfunk/mkdocs-material:9.5.44
+    command: serve --dev-addr=0.0.0.0:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/docs

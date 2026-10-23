@@ -156,7 +156,7 @@ def evolve(
         if progress:
             print(f"  gen {g + 1:4d}  best {row['fitness_best']:7.1f} m  mean {row['fitness_mean']:6.1f} m  "
                   f"crashed {100 * row['frac_crashed']:5.1f}%  diversity {row['diversity']:.3f}  "
-                  f"({elapsed:.1f}s)")  # fmt: skip
+                  f"({elapsed:.1f}s)", flush=True)  # fmt: skip
 
     total = time.perf_counter() - t_start
     _write_history(run_dir / "history.csv", history)
@@ -198,6 +198,21 @@ def _write_history(path: Path, rows: list[dict[str, float]]) -> None:
         writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+
+
+def evaluate_held_out(
+    cfg: RunConfig, genomes: torch.Tensor, n_tracks: int = 16, seed_offset: int = 1000
+) -> torch.Tensor:
+    """Distances of ``genomes`` on ``n_tracks`` unseen tracks, shape ``(n_tracks, P)``.
+
+    The held-out tracks use the same generator settings as training but seeds
+    starting at ``cfg.terrain.seed + seed_offset``, so they never overlap.
+    """
+    held = RunConfig.from_dict(cfg.to_dict())
+    held.terrain.seed = cfg.terrain.seed + seed_offset
+    held.terrain.tracks = n_tracks
+    _, result = Evaluator.from_config(held)(genomes)
+    return result.track_fitness
 
 
 # --------------------------------------------------------------------- loading

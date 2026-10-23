@@ -40,7 +40,7 @@ class SimConfig:
     duration: float = 60.0  # max simulated time per evaluation [s]
     gravity: float = 9.81  # [m/s^2], acts in -y
     integrator: str = "semi_implicit_euler"  # or "rk4"
-    compile: bool = False  # torch.compile the step (~8x faster after a one-off compile)
+    compile: bool = False  # torch.compile the step (5-8x faster after a one-off compile)
     # ground contact (penalty method, per unit mass so it is mass independent)
     contact_stiffness: float = 2.0e4  # [1/s^2]
     contact_damping: float = 120.0  # [1/s]

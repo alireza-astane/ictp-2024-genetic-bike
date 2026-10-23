@@ -253,3 +253,88 @@ def plot_benchmark(rows: list[dict], path, title: str = "Simulation throughput")
     ax.set_title(title)
     ax.legend()
     return _save(fig, path)
+
+
+def plot_generalization(rows: list[dict], path, title: str = "Training vs held-out tracks") -> Path:
+    """Champion distance on its training tracks vs on unseen tracks, grouped by number of training tracks.
+
+    Thick lines: mean over the runs of a group (solid = held-out, dashed =
+    training); thin lines: individual runs.
+    """
+    fig, ax = plt.subplots(figsize=(7, 4), dpi=130)
+    groups = sorted({r["train_tracks"] for r in rows}, reverse=True)
+    for k, tracks in enumerate(groups):
+        color = PALETTE[k % len(PALETTE)]
+        names = list(dict.fromkeys(r["run"] for r in rows if r["train_tracks"] == tracks))
+        held, train = [], []
+        for name in names:
+            sel = [r for r in rows if r["run"] == name]
+            g = np.array([r["generation"] for r in sel])
+            held.append([r["held_out_mean"] for r in sel])
+            train.append([r["train_fitness"] for r in sel])
+            ax.plot(g, held[-1], color=color, lw=0.8, alpha=0.35)
+        held, train = np.array(held), np.array(train)
+        tag = f"{tracks} training track{'s' if tracks > 1 else ''} (n={len(names)})"
+        ax.plot(g, train.mean(0), color=color, lw=1.6, ls="--", label=f"{tag}: on training tracks")
+        ax.plot(g, held.mean(0), color=color, lw=2.4, marker="o", ms=4, label=f"{tag}: on held-out tracks")
+        ax.fill_between(g, held.mean(0) - held.std(0), held.mean(0) + held.std(0), color=color, alpha=0.12)
+    ax.set_xlabel("generation of the champion")
+    ax.set_ylabel("distance [m]")
+    ax.set_title(title)
+    ax.legend(fontsize=8, loc="upper left")
+    return _save(fig, path)
+
+
+def plot_group_metrics(
+    groups: dict[str, Sequence], path, metrics: Sequence[str] | None = None, title: str = ""
+) -> Path:
+    """Metrics over generations for groups of trials, showing two kinds of spread.
+
+    For each group (e.g. GA, random search) and metric: the line is the
+    across-trial mean of the *population mean*; the dark band is +- one standard
+    deviation across trials; the light band is the across-trial average of the
+    *within-generation* 10-90 % range of the population.
+    """
+    first = next(iter(groups.values()))[0]
+    metrics = list(metrics or [m for m in METRICS if f"{m}_mean" in first.history])
+    cols = 3
+    rows = int(np.ceil(len(metrics) / cols))
+    fig, axes = plt.subplots(rows, cols, figsize=(4.2 * cols, 2.8 * rows), dpi=110, squeeze=False)
+    for ax, m in zip(axes.flat, metrics):
+        for k, (name, runs) in enumerate(groups.items()):
+            n = min(len(r.history[f"{m}_mean"]) for r in runs)
+            mean = np.stack([r.history[f"{m}_mean"][:n] for r in runs])
+            lo = np.stack([r.history[f"{m}_q10"][:n] for r in runs]).mean(0)
+            hi = np.stack([r.history[f"{m}_q90"][:n] for r in runs]).mean(0)
+            g = np.arange(1, n + 1)
+            color = PALETTE[k % len(PALETTE)]
+            ax.fill_between(g, lo, hi, color=color, alpha=0.08)
+            ax.fill_between(g, mean.mean(0) - mean.std(0), mean.mean(0) + mean.std(0), color=color, alpha=0.25)
+            ax.plot(g, mean.mean(0), color=color, lw=1.8, label=f"{name} (n={len(runs)})")
+        ax.set_title(_label(m))
+        ax.set_xlabel("generation")
+    for ax in axes.flat[len(metrics) :]:
+        ax.set_visible(False)
+    axes.flat[0].legend(fontsize=8)
+    fig.suptitle(
+        title or "Population mean per generation: ±1 std across trials (dark), mean 10–90 % within generation (light)"
+    )
+    fig.tight_layout()
+    return _save(fig, path)
+
+
+def plot_ablations(runs: dict[str, object], path, title: str = "GA ablations (seed 1)") -> Path:
+    """Best distance so far, population mean and genetic diversity for named single runs."""
+    fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), dpi=120)
+    panels = [("best_so_far", "best distance so far [m]"), ("fitness_mean", "population mean distance [m]"),
+              ("diversity", "genetic diversity")]  # fmt: skip
+    for ax, (key, label) in zip(axes, panels):
+        for k, (name, run) in enumerate(runs.items()):
+            g = run.history["generation"]
+            ax.plot(g, run.history[key], color=PALETTE[k % len(PALETTE)], lw=2.2 if k == 0 else 1.5, label=name)
+        ax.set_xlabel("generation")
+        ax.set_ylabel(label)
+    axes[0].legend(fontsize=8)
+    fig.suptitle(title)
+    fig.tight_layout()
+    return _save(fig, path)

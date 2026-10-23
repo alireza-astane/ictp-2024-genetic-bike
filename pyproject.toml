@@ -8,17 +8,15 @@ version = "2.0.0"
 description = "Evolving 2-D mass-spring bikes with a genetic algorithm and a batched PyTorch physics engine (CPU/CUDA)."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
 authors = [
     { name = "Alireza Astane" },
     { name = "Milan Kočí" },
     { name = "Aref Ghorbani" },
-    { name = "I. Kemmerer" },
+    { name = "ikemmerer" },
 ]
 keywords = ["genetic algorithm", "evolutionary computation", "physics simulation", "pytorch", "gpu"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Physics",
 ]
@@ -32,7 +30,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7.4", "ruff>=0.5"]
-docs = ["mkdocs-material>=9.5", "pymdown-extensions>=10.0"]
+docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "pymdown-extensions>=10.0"]
 
 [project.scripts]
 genetic-bike = "genetic_bike.cli:main"

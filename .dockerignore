@@ -1,17 +1,28 @@
-# Ignore Python cache
+# Python cache
 __pycache__/
 *.pyc
 *.pyo
 
-# Ignore Git files and directories
+# Git, editors and local tooling
 .git
 .gitignore
+.vscode/
+.claude/
+.venv/
+venv/
+.env
 
-# Ignore build artifacts
+# Build artifacts
 build/
 dist/
 *.egg-info/
 
-# Optionally ignore your virtual environment directory if it exists
-venv/
-.env
+# Not needed inside the image
+runs/
+outputs/
+figures/
+site/
+docs/
+report/
+legacy/
+tests/

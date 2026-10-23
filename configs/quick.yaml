@@ -1,0 +1,48 @@
+# Tiny configuration for smoke tests and CI (runs in well under a minute on a CPU).
+name: quick
+seed: 42
+device: auto
+dtype: float32
+output_dir: runs
+terrain:
+  length: 120
+  dx: 0.05
+  flat_start: 8.0
+  roughness: 1.0
+  ramp: 0.12
+  max_amplitude: 14.0
+  max_slope: 1.2
+  octaves: 5
+  base_wavelength: 16.0
+  seed: 0
+  tracks: 2
+sim:
+  dt: 0.004
+  duration: 10
+  gravity: 9.81
+  integrator: semi_implicit_euler
+  compile: false
+  contact_stiffness: 20000.0
+  contact_damping: 120.0
+  friction: 1.0
+  slip_velocity: 0.05
+  rolling_resistance: 0.02
+  max_wheel_speed: 12.0
+  air_drag: 0.01
+  start_x: 3.0
+  drop_height: 0.3
+  body_radius: 0.1
+  stall_time: 4.0
+  stall_progress: 0.25
+  check_every: 50
+ga:
+  population: 32
+  generations: 5
+  elites: 4
+  tournament_size: 3
+  crossover_prob: 0.9
+  sbx_eta: 10.0
+  mutation_prob: 0.08
+  mutation_sigma: 0.08
+  algorithm: ga
+  aggregate: mean

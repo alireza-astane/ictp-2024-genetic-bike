@@ -61,10 +61,12 @@ def cmd_replay(args) -> None:
     n = len(run.champions)
     gens = [g if g > 0 else n + 1 + g for g in (args.generations or [1, -1])]
     genomes = [run.champion(g) for g in gens]
-    labels = [f"gen {g} ({run.history['fitness_best'][g - 1]:.0f} m)" for g in gens]
+    labels = [f"gen {g} (avg {run.history['fitness_best'][g - 1]:.0f} m)" for g in gens]
     out = Path(args.out or run.path / "replay.gif")
-    race(evaluator, genomes, labels, out, duration=args.duration, fps=args.fps,
-         colors=generation_colors(len(gens)), title=args.title or f"{cfg.name}: champions")  # fmt: skip
+    race(
+        evaluator, genomes, labels, out, duration=args.duration, fps=args.fps, speed=args.speed, dpi=args.dpi,
+        layout=args.layout, colors=generation_colors(len(gens)), title=args.title or f"{cfg.name}: champions",
+    )  # fmt: skip
     print(f"wrote {out}")
 
 
@@ -88,15 +90,50 @@ def cmd_report(args) -> None:
             render_champion_evolution(run, d / "champion_evolution.gif")
     plots.plot_champion_gallery(runs, out / "champion_gallery.png")
     if len(runs) > 1:
-        for metric in args.metrics:
-            plots.plot_trials(runs, metric, out / f"trials_{metric}.png")
         groups: dict[str, list] = {}
         for run in runs:
             groups.setdefault(run.config.ga.algorithm, []).append(run)
+        for name, members in groups.items():
+            suffix = f"_{name}" if len(groups) > 1 else ""
+            for metric in args.metrics:
+                stat = "champion" if metric == "fitness" else "mean"
+                plots.plot_trials(members, metric, out / f"trials_{metric}{suffix}.png", stat=stat)
+        plots.plot_group_metrics(groups, out / "group_metrics.png")
         plots.plot_comparison(groups, out / "comparison_best_so_far.png", title="Best distance found so far")
         plots.plot_comparison(groups, out / "comparison_mean.png", key="fitness_mean",
                               ylabel="population mean distance [m]", title="Population mean")  # fmt: skip
     print(f"figures written to {out}")
+
+
+def cmd_generalize(args) -> None:
+    """Score champions on held-out tracks to measure over-fitting to the training tracks."""
+
+    from .evolve import Run, evaluate_held_out
+    from .export import select_generations
+
+    rows = []
+    for path in args.runs:
+        run = Run.load(path)
+        cfg = run.config
+        if args.device:
+            cfg.device = args.device
+        gens = select_generations(len(run.champions), args.points)
+        genomes = torch.stack([run.champion(g) for g in gens])
+        held = evaluate_held_out(cfg, genomes, n_tracks=args.tracks, seed_offset=args.seed_offset).cpu().numpy()
+        for k, g in enumerate(gens):
+            rows.append({"run": cfg.name, "train_tracks": cfg.terrain.tracks, "generation": g,
+                         "train_fitness": float(run.history["fitness_best"][g - 1]),
+                         "held_out_mean": float(held[:, k].mean()), "held_out_std": float(held[:, k].std()),
+                         "held_out_min": float(held[:, k].min())})  # fmt: skip
+            print(f"{cfg.name:24s} gen {g:4d}  train {rows[-1]['train_fitness']:7.1f} m   "
+                  f"held-out {rows[-1]['held_out_mean']:7.1f} ± {rows[-1]['held_out_std']:5.1f} m")  # fmt: skip
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(rows, indent=1))
+    from .plots import plot_generalization
+
+    plot_generalization(rows, out.with_suffix(".png"))
+    print(f"wrote {out} and {out.with_suffix('.png')}")
 
 
 def cmd_export_web(args) -> None:
@@ -158,6 +195,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out")
     p.add_argument("--duration", type=float, default=30.0)
     p.add_argument("--fps", type=int, default=20)
+    p.add_argument("--speed", type=float, default=1.0, help="playback speed relative to real time")
+    p.add_argument("--dpi", type=int, default=100, help="resolution (the figure is 8 x 4.5 inches)")
+    p.add_argument("--layout", choices=["ghosts", "lanes"], default="ghosts",
+                   help="all bikes in one view, or one lane per bike")  # fmt: skip
     p.add_argument("--device")
     p.add_argument("--title")
     p.set_defaults(func=cmd_replay)
@@ -168,6 +209,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--metrics", nargs="*", default=["fitness", "speed", "total_mass", "radius_max", "torque_total"])
     p.add_argument("--animations", action="store_true", help="also render the champion-evolution GIF")
     p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("generalize", help="evaluate champions on held-out tracks")
+    p.add_argument("runs", nargs="+")
+    p.add_argument("--tracks", type=int, default=16)
+    p.add_argument("--seed-offset", type=int, default=1000)
+    p.add_argument("--points", type=int, default=10, help="number of generations to evaluate")
+    p.add_argument("--device")
+    p.add_argument("--out", default="figures/generalization.json")
+    p.set_defaults(func=cmd_generalize)
 
     p = sub.add_parser("export-web", help="export runs as JSON for the web player")
     p.add_argument("runs", nargs="+")
