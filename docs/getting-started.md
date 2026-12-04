@@ -7,8 +7,8 @@ Python ≥ 3.10 is required.
 === "CPU"
 
     ```bash
-    git clone https://github.com/alireza-astane/Genetic_Bike.git
-    cd Genetic_Bike
+    git clone https://github.com/alireza-astane/ictp-2024-genetic-bike.git
+    cd ictp-2024-genetic-bike
     pip install torch --index-url https://download.pytorch.org/whl/cpu   # small CPU-only wheel
     pip install -e ".[dev]"
     ```
@@ -16,8 +16,8 @@ Python ≥ 3.10 is required.
 === "NVIDIA GPU"
 
     ```bash
-    git clone https://github.com/alireza-astane/Genetic_Bike.git
-    cd Genetic_Bike
+    git clone https://github.com/alireza-astane/ictp-2024-genetic-bike.git
+    cd ictp-2024-genetic-bike
     pip install torch            # default wheels include CUDA
     pip install -e ".[dev]"
     genetic-bike info            # should report "auto device : cuda:0 (...)"

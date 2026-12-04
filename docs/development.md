@@ -8,7 +8,7 @@ ikemmerer**. The goal was a BoxCar2D-style experiment:
 evolve two-wheeled vehicles made of springs with a genetic algorithm. The team
 built the simulator, the GA, the visualisation, the tests, the CI pipeline and
 the Docker image. The original code is preserved unchanged in
-[`legacy/`](https://github.com/alireza-astane/Genetic_Bike/tree/main/legacy).
+[`legacy/`](https://github.com/alireza-astane/ictp-2024-genetic-bike/tree/main/legacy).
 
 The workshop version was too slow to show evolution, for three reasons:
 

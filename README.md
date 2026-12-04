@@ -5,23 +5,23 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/alireza-astane/Genetic_Bike/actions/workflows/ci-cd.yml"><img src="https://github.com/alireza-astane/Genetic_Bike/actions/workflows/ci-cd.yml/badge.svg" alt="CI/CD"></a>
-  <a href="https://alireza-astane.github.io/Genetic_Bike/"><img src="https://img.shields.io/badge/docs-online-0072B2" alt="Docs"></a>
-  <a href="https://alireza-astane.github.io/Genetic_Bike/player/"><img src="https://img.shields.io/badge/web%20player-try%20it-D55E00" alt="Web player"></a>
-  <a href="https://alireza-astane.github.io/Genetic_Bike/assets/report.pdf"><img src="https://img.shields.io/badge/report-PDF-6c4c9c" alt="Report"></a>
+  <a href="https://github.com/alireza-astane/ictp-2024-genetic-bike/actions/workflows/ci-cd.yml"><img src="https://github.com/alireza-astane/ictp-2024-genetic-bike/actions/workflows/ci-cd.yml/badge.svg" alt="CI/CD"></a>
+  <a href="https://alireza-astane.github.io/ictp-2024-genetic-bike/"><img src="https://img.shields.io/badge/docs-online-0072B2" alt="Docs"></a>
+  <a href="https://alireza-astane.github.io/ictp-2024-genetic-bike/player/"><img src="https://img.shields.io/badge/web%20player-try%20it-D55E00" alt="Web player"></a>
+  <a href="https://alireza-astane.github.io/ictp-2024-genetic-bike/assets/report.pdf"><img src="https://img.shields.io/badge/report-PDF-6c4c9c" alt="Report"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/PyTorch-CPU%20%7C%20CUDA%20%7C%20MPS-EE4C2C" alt="PyTorch">
 </p>
 
 <p align="center">
-  <a href="https://alireza-astane.github.io/Genetic_Bike/player/">
+  <a href="https://alireza-astane.github.io/ictp-2024-genetic-bike/player/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/player_dark.gif">
       <img src="docs/assets/player_light.gif" alt="The interactive web player: champions of four generations racing, with the evolution of the fitness below" width="820">
     </picture>
   </a>
   <br>
-  <sub>The <a href="https://alireza-astane.github.io/Genetic_Bike/player/"><b>interactive web player</b></a>: champions of generations 1, 37, 73 and 100 race as ghosts on the same track, while the chart shows how the champion and the population evolved. Click to open it.</sub>
+  <sub>The <a href="https://alireza-astane.github.io/ictp-2024-genetic-bike/player/"><b>interactive web player</b></a>: champions of generations 1, 37, 73 and 100 race as ghosts on the same track, while the chart shows how the champion and the population evolved. Click to open it.</sub>
 </p>
 
 Each bike has four point masses: two motorised wheels and two body nodes, joined by six damped springs. Its
@@ -55,9 +55,9 @@ In 100 generations the best bike goes from **132 m to 343 m**, and the populatio
 - **Robust fitness.** The dynamics are chaotic, so each genome is scored on several tracks at once, and
   champions are checked on held-out tracks.
 - **Analysis and visualisation.** Population statistics of 14 traits per generation, comparisons across
-  trials, race animations, and an **[interactive web player](https://alireza-astane.github.io/Genetic_Bike/player/)**.
-- **Documented end to end.** [Docs site](https://alireza-astane.github.io/Genetic_Bike/) with theory and
-  implementation, plus a detailed [PDF report](https://alireza-astane.github.io/Genetic_Bike/assets/report.pdf)
+  trials, race animations, and an **[interactive web player](https://alireza-astane.github.io/ictp-2024-genetic-bike/player/)**.
+- **Documented end to end.** [Docs site](https://alireza-astane.github.io/ictp-2024-genetic-bike/) with theory and
+  implementation, plus a detailed [PDF report](https://alireza-astane.github.io/ictp-2024-genetic-bike/assets/report.pdf)
   covering derivations, stability analysis and experiments.
 - **Engineering.** pytest suite with analytic physics checks, ruff, GitHub Actions and GitLab CI,
   CPU and CUDA Docker images.
@@ -65,7 +65,7 @@ In 100 generations the best bike goes from **132 m to 343 m**, and the populatio
 ## Quick start
 
 ```bash
-git clone https://github.com/alireza-astane/Genetic_Bike.git && cd Genetic_Bike
+git clone https://github.com/alireza-astane/ictp-2024-genetic-bike.git && cd ictp-2024-genetic-bike
 pip install torch --index-url https://download.pytorch.org/whl/cpu      # or a CUDA build of torch
 pip install -e ".[dev]"
 
@@ -112,7 +112,7 @@ the minimum mass, soft suspension springs and a centre of mass hanging below the
 independent trials, the GA's best bike averages **288 ± 35 m** against **200 ± 24 m** for random search
 with the same budget. The GA *population* averages 216 m, the random one 12 m. Different seeds find
 different designs, and one gets stuck in a local optimum. See the
-[Results](https://alireza-astane.github.io/Genetic_Bike/results/) for the metrics and their spread within
+[Results](https://alireza-astane.github.io/ictp-2024-genetic-bike/results/) for the metrics and their spread within
 each generation, the generalisation study (1 vs 4 training tracks) and the ablations.
 
 ## How it works
@@ -127,11 +127,11 @@ flowchart LR
     F --> A
 ```
 
-- [Evolutionary algorithms](https://alireza-astane.github.io/Genetic_Bike/theory/evolution/): representation, selection pressure, SBX, mutation, elitism
-- [Physics of the bikes](https://alireza-astane.github.io/Genetic_Bike/theory/physics/): springs, contact, friction, motors, terrain
-- [Numerical integration](https://alireza-astane.github.io/Genetic_Bike/theory/integration/): symplectic Euler, stability bounds, validation tests
-- [Chaos and robust fitness](https://alireza-astane.github.io/Genetic_Bike/theory/robustness/): why one track is not enough
-- [Architecture](https://alireza-astane.github.io/Genetic_Bike/implementation/architecture/) and [performance](https://alireza-astane.github.io/Genetic_Bike/implementation/performance/)
+- [Evolutionary algorithms](https://alireza-astane.github.io/ictp-2024-genetic-bike/theory/evolution/): representation, selection pressure, SBX, mutation, elitism
+- [Physics of the bikes](https://alireza-astane.github.io/ictp-2024-genetic-bike/theory/physics/): springs, contact, friction, motors, terrain
+- [Numerical integration](https://alireza-astane.github.io/ictp-2024-genetic-bike/theory/integration/): symplectic Euler, stability bounds, validation tests
+- [Chaos and robust fitness](https://alireza-astane.github.io/ictp-2024-genetic-bike/theory/robustness/): why one track is not enough
+- [Architecture](https://alireza-astane.github.io/ictp-2024-genetic-bike/implementation/architecture/) and [performance](https://alireza-astane.github.io/ictp-2024-genetic-bike/implementation/performance/)
 
 ## Project history and team
 

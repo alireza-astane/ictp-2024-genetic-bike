@@ -1,8 +1,8 @@
 site_name: Genetic Bike
 site_description: Evolving 2-D mass-spring bikes with a genetic algorithm and a batched PyTorch physics engine
-site_url: https://alireza-astane.github.io/Genetic_Bike/
-repo_url: https://github.com/alireza-astane/Genetic_Bike
-repo_name: alireza-astane/Genetic_Bike
+site_url: https://alireza-astane.github.io/ictp-2024-genetic-bike/
+repo_url: https://github.com/alireza-astane/ictp-2024-genetic-bike
+repo_name: alireza-astane/ictp-2024-genetic-bike
 edit_uri: edit/main/docs/
 
 theme:

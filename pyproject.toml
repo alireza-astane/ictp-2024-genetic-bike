@@ -36,7 +36,7 @@ docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "pymdown-extensions>=10.0"]
 genetic-bike = "genetic_bike.cli:main"
 
 [project.urls]
-Repository = "https://github.com/alireza-astane/Genetic_Bike"
+Repository = "https://github.com/alireza-astane/ictp-2024-genetic-bike"
 
 [tool.setuptools.packages.find]
 where = ["src"]
